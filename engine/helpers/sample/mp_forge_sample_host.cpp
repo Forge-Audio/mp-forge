@@ -2,9 +2,8 @@
 //
 // MP Forge builds this together with the app's own code into one program for the device. It does there what
 // MP Forge's player does on a computer: it tells the app what the musician touches, plays the app's sound,
-// shows its picture and its lights, and reads the files the app asks for. A game controller plugged into the
-// device is read for the app too, and the app hears the microphone or the line in when it listens there. The
-// app's code is the same on both.
+// shows its picture and its lights, and reads the files the app asks for. The app hears the microphone or the
+// line in when it listens there. The app's code is the same on both.
 //
 //   app <screen> <controls> <sound> <sound switches> <the app's sounds> <the card>
 //
@@ -14,13 +13,9 @@
 #include "mp_forge_device_controls.h"
 #include "mp_forge_device_map.h"
 #include "mp_forge_host_files.h"
-#include "mp_forge_host_gamepad.h"
 #include "mp_forge_host_listening.h"
 #include "mp_forge_host_sound.h"
 #include "mp_forge_host_surface.h"
-#include "mp_forge_host_usb_notes.h"
-#include "mp_forge_host_usb_socket.h"
-#include "mp_forge_host_xbox_gamepad.h"
 #include "mpc_sample_app.h"
 
 #include <atomic>
@@ -36,7 +31,6 @@
 // What the app's own code gives, through the one line that names its class: MPC_SAMPLE_APP(TheApp).
 extern "C" {
 int32_t mp_forge_sample_kit();
-int32_t mp_forge_sample_takes_a_gamepad();
 void* mp_forge_sample_make(double framesASecond, const sample::SampleGiven* samples, int32_t sampleCount);
 void mp_forge_sample_told(void* made, int32_t touched, int32_t number, float value);
 void mp_forge_sample_sound(void* made, const float* inLeft, const float* inRight, float* outLeft, float* outRight, int32_t frames);
@@ -52,7 +46,7 @@ namespace mp_forge_host {
 
 using Clock = std::chrono::steady_clock;
 
-constexpr int kKitThisProgramSpeaks = 8;
+constexpr int kKitThisProgramSpeaks = 9;
 constexpr auto kAFrameOfThePicture = std::chrono::milliseconds(33);
 constexpr auto kHeldToLeave = std::chrono::seconds(1);
 constexpr auto kLongestAnAppMayTakeToAnswer = std::chrono::seconds(5);
@@ -266,7 +260,7 @@ struct Sounds {
 };
 
 // The whole of a run: the app with the device's screen, controls, lights, sound and card around it.
-class Run : private HearsTheControls, private HearsTheGamepad {
+class Run : private HearsTheControls {
 public:
     Run(int screen, int controls, Sounds sounds, SdCard card)
         : panel_(screen), controls_(controls), lights_(controls), sound_(sounds.goingOut), listening_(sounds.comingIn), card_(std::move(card)) {}
@@ -297,25 +291,14 @@ private:
         app_.tell(what, number, value);
     }
 
-    void gamepadDid(sample::Touched what, int32_t number, float value) override { app_.tell(what, number, value); }
-
     // The knob is followed as hearing does: its lower half is for quiet, not for half of everything.
     void mainVolumeAt(float stands) override { mainVolume_ = stands * stands; }
 
-    // Waits for the device's own controls and for a game controller together. False once the device's
-    // controls can no longer be read.
+    // False once the controls can no longer be read.
     bool hearTheControlsUntil(Clock::time_point when) {
         const auto wait = std::chrono::duration_cast<std::chrono::milliseconds>(when - Clock::now()).count();
-        gamepad_.lookForOne();
-        xboxGamepad_.lookForOne();
-        pollfd watched[3] = {{controls_, POLLIN, 0}, {gamepad_.file(), POLLIN, 0}, {xboxGamepad_.file(), POLLOUT, 0}};
-        if (poll(watched, 3, static_cast<int>(std::max<long long>(0, wait))) <= 0) return true;
-        if (watched[1].revents != 0) gamepad_.hear(*this);
-        if (watched[2].revents != 0) xboxGamepad_.hear(*this);
-        return watched[0].revents == 0 || hearTheDevicesControls();
-    }
-
-    bool hearTheDevicesControls() {
+        pollfd watched{controls_, POLLIN, 0};
+        if (poll(&watched, 1, static_cast<int>(std::max<long long>(0, wait))) <= 0 || watched.revents == 0) return true;
         uint8_t sent[256];
         const ssize_t count = read(controls_, sent, sizeof sent);
         if (count < 0 && errno == EINTR) return true;
@@ -371,8 +354,6 @@ private:
     Panel panel_;
     int controls_;
     Controls heard_;
-    ListedGamepad gamepad_;
-    XboxGamepad xboxGamepad_;
     DeviceLights lights_;
     SoundOut& sound_;
     Listening& listening_;
@@ -400,8 +381,6 @@ int run(char** places) {
     const int controls = device_controls::openTheControls(places[2]);
     if (controls < 0) return couldNotStart("the controls could not be opened:", places[2]);
     standUpToWhatEndsAProgram();
-    noteUsbAsTheDeviceListsIt();
-    if (mp_forge_sample_takes_a_gamepad() != 0) readyTheUsbSocketForAController();
     SoundOut sound(places[3], places[4]);
     Listening listening(places[3], places[4]);
     Run theRun(screen, controls, Sounds{sound, listening}, SdCard(places[6]));

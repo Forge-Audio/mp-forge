@@ -63,5 +63,6 @@ Everything you offer has to be something real, so keep to this:
   controllers such as the mod wheel, and the pitch wheel. The musician can choose on the device which socket
   the MIDI comes in at and which channel plays it, on a page MP Forge provides. It cannot send MIDI, and it
   cannot keep time with other gear by a MIDI clock.
+- It cannot be played with a game controller: the device's USB socket gives a controller no power.
 - It has no connection to the internet. A computer or phone on its USB socket gives it sound and MIDI and
   takes its sound, and nothing more.

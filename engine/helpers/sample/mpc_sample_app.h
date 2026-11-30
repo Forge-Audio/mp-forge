@@ -15,9 +15,6 @@
 // An app never opens a file. The sound files the musician added to it are read by MP Forge and handed over
 // whole, as `samples()`. A file on the SD card is asked for through `card()`, or picked by the musician on the
 // kit's own page, `browseCard`, and MP Forge loads it and hands it over the same way.
-//
-// The same goes for whatever is plugged in. MP Forge reads a MIDI keyboard or a game controller and tells the
-// app what was done on it: see `noteOn` and `gamepadPressed`.
 
 #pragma once
 
@@ -28,7 +25,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <type_traits>
 
 namespace sample {
 
@@ -53,26 +49,6 @@ enum class Button {
 };
 
 constexpr int kButtons = static_cast<int>(Button::Count);
-
-// The buttons of a game controller plugged in, by where they sit, since makers print different letters on them.
-// `South` is the lowest of the four on the right: A on some controllers, a cross on others. `Up`, `Down`, `Left`
-// and `Right` are the cross on the left. A trigger is a button too, pressed once it is pulled halfway, and so is
-// a stick pushed in.
-enum class GamepadButton : int32_t {
-    South, East, West, North, LeftShoulder, RightShoulder, LeftTrigger, RightTrigger, Select, Start, LeftStickIn, RightStickIn,
-    Up, Down, Left, Right, Home,
-    Count
-};
-
-constexpr int kGamepadButtons = static_cast<int>(GamepadButton::Count);
-
-// A stick or a trigger of a game controller, by the side it is on.
-enum class GamepadSide : int32_t { Left = 0, Right = 1 };
-
-// For MP Forge, which says where a stick stands one direction at a time, and each trigger by itself.
-enum class GamepadAxis : int32_t { LeftX = 0, LeftY = 1, RightX = 2, RightY = 3, LeftTrigger = 4, RightTrigger = 5, Count };
-
-constexpr int kGamepadAxes = static_cast<int>(GamepadAxis::Count);
 
 // The screen, 320 dots across and 240 down, with (0, 0) at the top left. Whatever is drawn outside it is left out.
 class Screen {
@@ -757,17 +733,6 @@ public:
     virtual void controllerMoved(int /*controller*/, float /*stands*/, int /*channel*/) {}
     virtual void pitchBent(float /*bend*/, int /*channel*/) {}
 
-    // A game controller plugged into the musician's computer while the app plays in MP Forge, one at a time.
-    // On the MPC Sample by itself MP Forge turns the device's one USB socket round for an app that says what is
-    // done on a controller. That is still being tried.
-    // A stick says where it stands: `x` from -1 at the left to 1 at the right, `y` from -1 at the bottom to 1
-    // at the top, both 0 where it rests.
-    // A trigger says how far it is pulled, from 0 to 1, and is told as a button as well.
-    virtual void gamepadPressed(GamepadButton /*button*/) {}
-    virtual void gamepadLetGo(GamepadButton /*button*/) {}
-    virtual void gamepadStickMoved(GamepadSide /*stick*/, float /*x*/, float /*y*/) {}
-    virtual void gamepadTriggerPulled(GamepadSide /*trigger*/, float /*pulled*/) {}
-
     virtual void makeSound(Sound& sound) = 0;
 
     // Called about thirty times a second. The screen starts as the app last left it, and so do the lights.
@@ -867,23 +832,7 @@ public:
         if (midiInPage_.isOpen()) midiInPage_.draw(screen, midiIn_);
     }
 
-    // For MP Forge: a stick or a trigger of the game controller moved along one of its directions. A stick is
-    // told to the app whole, with its other direction as it was last said.
-    void gamepadMovedAlong(GamepadAxis axis, float stands) {
-        if (static_cast<int>(axis) < 0 || static_cast<int>(axis) >= kGamepadAxes) return;
-        gamepadStands_[static_cast<size_t>(axis)] = stands;
-        if (axis == GamepadAxis::LeftTrigger) return gamepadTriggerPulled(GamepadSide::Left, stands);
-        if (axis == GamepadAxis::RightTrigger) return gamepadTriggerPulled(GamepadSide::Right, stands);
-        tellOfTheStick(axis == GamepadAxis::LeftX || axis == GamepadAxis::LeftY ? GamepadSide::Left : GamepadSide::Right);
-    }
-
 private:
-    void tellOfTheStick(GamepadSide stick) {
-        const GamepadAxis across = stick == GamepadSide::Left ? GamepadAxis::LeftX : GamepadAxis::RightX;
-        const GamepadAxis upAndDown = stick == GamepadSide::Left ? GamepadAxis::LeftY : GamepadAxis::RightY;
-        gamepadStickMoved(stick, gamepadStands_[static_cast<size_t>(across)], gamepadStands_[static_cast<size_t>(upAndDown)]);
-    }
-
     bool isOnAPage() const { return browser_.isOpen() || soundInPage_.isOpen() || midiInPage_.isOpen(); }
 
     void closePages() {
@@ -916,31 +865,7 @@ private:
     SoundInPage soundInPage_;
     MidiHeard midiIn_;
     MidiInPage midiInPage_;
-    std::array<float, kGamepadAxes> gamepadStands_{};
 };
-
-// Whether an app's class says for itself what is done on a game controller. A function the class wrote has
-// the class in its type, and one it only inherits keeps the kit's. MP Forge readies the device for a controller
-// only for an app that takes one.
-template <typename Function>
-struct IsTheKitsOwn : std::false_type {};
-template <typename Result, typename... Given>
-struct IsTheKitsOwn<Result (App::*)(Given...)> : std::true_type {};
-
-// A function that cannot be named from outside the class is one the class wrote and kept to itself.
-template <typename AppClass, typename = void>
-struct LeavesTheGamepadToTheKit : std::false_type {};
-template <typename AppClass>
-struct LeavesTheGamepadToTheKit<AppClass, std::void_t<decltype(&AppClass::gamepadPressed), decltype(&AppClass::gamepadLetGo),
-                                                      decltype(&AppClass::gamepadStickMoved), decltype(&AppClass::gamepadTriggerPulled)>>
-    : std::integral_constant<bool, IsTheKitsOwn<decltype(&AppClass::gamepadPressed)>::value && IsTheKitsOwn<decltype(&AppClass::gamepadLetGo)>::value &&
-                                       IsTheKitsOwn<decltype(&AppClass::gamepadStickMoved)>::value &&
-                                       IsTheKitsOwn<decltype(&AppClass::gamepadTriggerPulled)>::value> {};
-
-template <typename AppClass>
-constexpr bool takesAGamepad() {
-    return !LeavesTheGamepadToTheKit<AppClass>::value;
-}
 
 }  // namespace sample
 
@@ -964,7 +889,7 @@ struct Running {
     LevelMeter meter;
 };
 
-enum class Touched : int32_t { Pad = 0, Knob = 1, Fader = 2, Encoder = 3, Button = 4, Midi = 5, GamepadButton = 6, GamepadAxis = 7 };
+enum class Touched : int32_t { Pad = 0, Knob = 1, Fader = 2, Encoder = 3, Button = 4, Midi = 5 };
 
 // The kinds of MIDI message an app is told of, by the top half of a message's first byte.
 enum class Midi : int32_t { NoteOff = 0x80, NoteOn = 0x90, Controller = 0xB0, PitchBend = 0xE0 };
@@ -1006,11 +931,6 @@ inline void tell(App& app, int32_t touched, int32_t number, float value) {
             if (value > 0.0f) app.buttonPressed(static_cast<Button>(number)); else app.buttonLetGo(static_cast<Button>(number));
             return;
         case Touched::Midi: tellOfMidi(app, number); return;
-        case Touched::GamepadButton:
-            if (number < 0 || number >= kGamepadButtons) return;
-            if (value > 0.0f) app.gamepadPressed(static_cast<GamepadButton>(number)); else app.gamepadLetGo(static_cast<GamepadButton>(number));
-            return;
-        case Touched::GamepadAxis: app.gamepadMovedAlong(static_cast<GamepadAxis>(number), value); return;
     }
 }
 
@@ -1036,8 +956,7 @@ inline void showLevels(Running& running, uint8_t* lit) {
 }  // namespace sample
 
 #define MPC_SAMPLE_APP(AppClass)                                                                                  \
-    MP_FORGE_SAMPLE_SHOWN int32_t mp_forge_sample_kit() { return 8; }                                             \
-    MP_FORGE_SAMPLE_SHOWN int32_t mp_forge_sample_takes_a_gamepad() { return sample::takesAGamepad<AppClass>() ? 1 : 0; } \
+    MP_FORGE_SAMPLE_SHOWN int32_t mp_forge_sample_kit() { return 9; }                                             \
     MP_FORGE_SAMPLE_SHOWN void* mp_forge_sample_make(double framesASecond, const sample::SampleGiven* samples,    \
                                                      int32_t sampleCount) {                                       \
         auto* running = new sample::Running{new AppClass(), {}, {}, {}};                                          \
