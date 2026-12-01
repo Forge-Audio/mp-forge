@@ -16,12 +16,15 @@ use workbench_engine::agent::{Brief, Entry, Model, ModelError, ModelTurn, StopRe
 use workbench_engine::artwork::{built_control_number, draw_pictures};
 use workbench_engine::beat_loop::beat_loop;
 use workbench_engine::built_knobs::KNOB_FILE;
+use workbench_engine::changes_brought_back::{BroughtBack, ChangedBy, How, Part};
 use workbench_engine::device_app;
 use workbench_engine::device_link::DeviceLink;
 use workbench_engine::gate::{
     APP_BUILD_CHECK, APP_SOURCE_CHECK, APP_TRIAL_CHECK,
     BUILD_CHECK, Gate, GateReport, MOVING_PICTURES_CHECK, Outcome, PICTURES_CHECK, SCREEN_CHECK, SIX_KNOBS_CHECK, SOURCE_CHECK, TimeLimits, simulation_check_name,
 };
+use workbench_engine::handover::{hand_over, take_in_handed_over};
+use workbench_engine::history;
 use workbench_engine::hosted_plugin::{HostedPlugin, LARGEST_BLOCK, Note, moves_made_by_the_plugin};
 use workbench_engine::library::built_parameters;
 use workbench_engine::link_program;
@@ -35,7 +38,7 @@ use workbench_engine::picture_review::HOW_TO_READ_THE_PICTURES;
 use workbench_engine::pictures::pictures_of;
 use workbench_engine::plugin_tools::PluginTools;
 use workbench_engine::open_mpc;
-use workbench_engine::project_file::{self, pack, take_in};
+use workbench_engine::project_file::{self, pack, take_in, unpack_to_look_at};
 use workbench_engine::sample_app::{self, Input, MidiCameIn, RunningApp, Shown, SoundIn};
 use workbench_engine::sample_app_tools::SampleAppTools;
 use workbench_engine::sample_knobs::SIX_KNOBS_FILE;
@@ -498,6 +501,37 @@ fn akais_delay_handed_over_as_a_file_and_taken_in_under_another_name_is_let_thro
     assert!(!plugins.0.join("Stereo Delay/build").exists(), "what Akai's example had built should stay behind");
     let report = gate().inspect(&plugins.0.join("Borrowed Delay"));
     assert!(report.may_be_sent(), "{report:#?}");
+}
+
+/// The one file of code Akai's delay is written in, by its place in the project.
+const CODE_OF_THE_DELAY: &str = "src/StereoDelay.cpp";
+const ADDED_BY_THEM: &str = "// A touch warmer, said the friend.\n";
+
+#[test]
+fn how_akais_delay_works_is_taken_from_a_copy_that_came_back_and_going_back_undoes_it() {
+    let (mine, theirs) = (PluginsFolder::empty("changes-mine"), PluginsFolder::empty("changes-theirs"));
+    let my_delay = mine.0.join(take_in(&akai_example("StereoDelay"), &mine.0, None).unwrap());
+    let (sent, came_back) = (mine.0.join("to-them.mpforge"), theirs.0.join("back-to-me.mpforge"));
+    hand_over(&my_delay, &sent).unwrap();
+    let their_delay = theirs.0.join(take_in_handed_over(&sent, &theirs.0, Some("Borrowed Delay")).unwrap());
+    let their_code = fs::read_to_string(their_delay.join(CODE_OF_THE_DELAY)).unwrap();
+    fs::write(their_delay.join(CODE_OF_THE_DELAY), their_code + ADDED_BY_THEM).unwrap();
+    hand_over(&their_delay, &came_back).unwrap();
+    let code_of_mine = || fs::read_to_string(my_delay.join(CODE_OF_THE_DELAY)).unwrap();
+
+    let brought_back = BroughtBack::beside(&my_delay, unpack_to_look_at(&came_back).unwrap()).unwrap();
+    let review = brought_back.review();
+    let taken = brought_back.take(&[Part::HowItWorks], "back-to-me.mpforge").unwrap();
+    let code_once_taken = code_of_mine();
+    let report = gate().inspect(&my_delay);
+    history::go_to(&my_delay, taken.version_kept).unwrap();
+
+    let told: Vec<(Part, ChangedBy, Vec<(&str, How, Option<(usize, usize)>)>)> =
+        review.parts.iter().map(|changed| (changed.part, changed.changed_by, changed.things.iter().map(|thing| (thing.thing.as_str(), thing.how, thing.lines_added_and_gone)).collect())).collect();
+    assert_eq!(told, [(Part::HowItWorks, ChangedBy::Them, vec![(CODE_OF_THE_DELAY, How::Changed, Some((1, 0)))])], "only what they changed is told, though their copy goes by another name");
+    assert!(code_once_taken.ends_with(ADDED_BY_THEM) && code_once_taken.contains("\"Stereo Delay\"") && !code_once_taken.contains("Borrowed Delay"));
+    assert!(report.may_be_sent(), "their code under the musician's own look builds and passes: {report:#?}");
+    assert!(!code_of_mine().contains(ADDED_BY_THEM), "going back to the version kept first undoes the taking");
 }
 
 /// What the finished plugin folder says of the plugin, which is what an MPC reads.

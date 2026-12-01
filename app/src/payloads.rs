@@ -28,6 +28,8 @@ use workbench_engine::readiness::Need;
 use workbench_engine::sample_knobs::ShownToTheMusician;
 use workbench_engine::samples::Sample;
 use workbench_engine::card_plugin::OnTheCard;
+use workbench_engine::changes_brought_back::{ChangedBy, How, PartChanged, Review, Taken, ThingChanged};
+use workbench_engine::line_diff::{Fared, Line, Shown};
 use workbench_engine::screen_layout::Area;
 
 /// What the screen sends to start a new plugin.
@@ -336,6 +338,57 @@ pub fn effect_on_the_card(on_the_card: &OnTheCard) -> Value {
 }
 
 /// A step in the conversation saying what is being fetched before the build can begin.
+/// What differs in a copy of a plugin that came back, part by part.
+pub fn changes_brought_back(review: &Review) -> Value {
+    json!({
+        "isSampleApp": review.is_a_sample_app,
+        "theirName": review.their_name,
+        "warnings": review.warnings,
+        "parts": review.parts.iter().map(part_changed).collect::<Vec<Value>>(),
+    })
+}
+
+fn part_changed(changed: &PartChanged) -> Value {
+    let changed_by = match changed.changed_by {
+        ChangedBy::Them => "them",
+        ChangedBy::You => "you",
+        ChangedBy::Both => "both",
+        ChangedBy::NotKnown => "notKnown",
+    };
+    json!({ "part": changed.part.word(), "changedBy": changed_by, "things": changed.things.iter().map(thing_changed).collect::<Vec<Value>>(), "goesOnlineAt": changed.goes_online_at })
+}
+
+fn thing_changed(changed: &ThingChanged) -> Value {
+    let how = match changed.how {
+        How::New => "new",
+        How::Gone => "gone",
+        How::Changed => "changed",
+    };
+    let (added, gone) = changed.lines_added_and_gone.unzip();
+    json!({ "thing": changed.thing, "how": how, "linesAdded": added, "linesGone": gone, "canBeRead": changed.lines_added_and_gone.is_some() })
+}
+
+/// The lines of one file near what changed in it, with a count wherever lines that stayed are left out.
+pub fn changed_lines(shown: &[Shown]) -> Value {
+    shown.iter().map(|stretch| match stretch {
+        Shown::Line(line) => line_compared(line),
+        Shown::LeftOut(count) => json!({ "leftOut": count }),
+    }).collect()
+}
+
+fn line_compared(line: &Line) -> Value {
+    let fared = match line.fared {
+        Fared::Stayed => "stayed",
+        Fared::Added => "added",
+        Fared::Gone => "gone",
+    };
+    json!({ "fared": fared, "text": line.text })
+}
+
+pub fn changes_taken(taken: &Taken) -> Value {
+    json!({ "versionKept": taken.version_kept, "soundsWereSetAside": taken.sounds_were_set_aside })
+}
+
 pub fn fetching(what: &str) -> Value {
     step(&format!("fetching {what}, which this computer needs to build a plugin: this happens once and takes a minute or two"))
 }

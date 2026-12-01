@@ -71,6 +71,11 @@ fn rename_inside(folder: &Path, renaming: &Renaming) -> io::Result<()> {
     Ok(())
 }
 
+/// A file of the plugin's code with the name it reports changed, and the rest of it as it was.
+pub(crate) fn code_renamed(code: &str, old_name: &str, new_name: &str) -> String {
+    Renaming { old_name, new_name }.where_it_follows(BEFORE_THE_NAME_IN_THE_CODE, code)
+}
+
 /// The manifest with the plugin's name changed, and with it the names of the files the build makes for the MPC.
 fn manifest_renamed(manifest: &str, renaming: &Renaming) -> String {
     let built_file = |name: &str| format!("/{}-arm", slug_of(name));

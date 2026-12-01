@@ -186,6 +186,30 @@
 
   // The plugin the demo pretends somebody handed over.
   const DEMO_IMPORT = "Glass Pad";
+  // What the demo says differs in a copy of that plugin that came back from somebody.
+  const DEMO_CHANGES_BROUGHT_BACK = {
+    isSampleApp: false,
+    theirName: "Glass Pad Wide",
+    warnings: [],
+    parts: [
+      { part: "how-it-works", changedBy: "them", goesOnlineAt: [], things: [
+        { thing: "src/GlassPad.cpp", how: "changed", linesAdded: 12, linesGone: 4, canBeRead: true },
+        { thing: "src/Shimmer.h", how: "new", linesAdded: 38, linesGone: 0, canBeRead: true },
+      ] },
+      { part: "look", changedBy: "you", goesOnlineAt: [], things: [{ thing: "look.json", how: "changed", linesAdded: 6, linesGone: 6, canBeRead: true }] },
+      { part: "sounds", changedBy: "both", goesOnlineAt: [], things: [{ thing: "Content/Samples/bell.wav", how: "new", linesAdded: null, linesGone: null, canBeRead: false }] },
+      { part: "name-card", changedBy: "them", goesOnlineAt: [], things: [{ thing: "plugin.json: name card", how: "changed", linesAdded: null, linesGone: null, canBeRead: false }] },
+    ],
+  };
+  const DEMO_CHANGED_LINES = [
+    { leftOut: 41 },
+    { fared: "stayed", text: "void GlassPad::process(float* left, float* right, int frames) {" },
+    { fared: "gone", text: "    const float width = 0.5f;" },
+    { fared: "added", text: "    const float width = parameter(kWidth);" },
+    { fared: "added", text: "    const float shimmer = shimmer_.next();" },
+    { fared: "stayed", text: "    for (int frame = 0; frame < frames; ++frame) {" },
+    { leftOut: 23 },
+  ];
 
   function demoPageLook(look, pageName) {
     const page = look.pages.find((known) => known.page === pageName) || {};
@@ -428,6 +452,8 @@
     const looks = {};
     const lookOf = (pluginName) => looks[pluginName] || { pages: [] };
     const knobsChosen = new Map();
+    // The plugins whose sound files the demo pretends to have set aside when changes were taken from a copy.
+    const soundsSetAside = new Set();
     const screenOf = (pluginName) => demoScreenWith(DEMO_SCREENS[pluginName] || DEMO_SCREENS["Dusty Tape"], lookOf(pluginName));
     const arrangementOf = (pluginName) => demoArrangement(screenOf(pluginName), DEMO_PICTURES[pluginName] || [], lookOf(pluginName));
     const artworkOn = (pluginName, pageName) => demoPageLook(lookOf(pluginName), pageName).artwork.filter((layer) => !layer.hidden);
@@ -475,7 +501,7 @@
         const screen = withoutAScreenYet.has(name) ? NO_SCREEN_YET : screenOf(name);
         const summary = plugins.find((plugin) => plugin.name === name) || { name, maker: "Demo", kind: "effect" };
         const arranged = { arrangement: arrangementOf(name), look: lookOf(name) };
-        return { summary, screen, parameters: demoParameters(screen), versionsKept: 2, samples: samplesOf(name).slice(), pictures: DEMO_PICTURES[name] || [], builtAt: 1, ...arranged };
+        return { summary, screen, parameters: demoParameters(screen), versionsKept: 2, samples: samplesOf(name).slice(), pictures: DEMO_PICTURES[name] || [], builtAt: 1, soundsSetAside: soundsSetAside.has(name), ...arranged };
       },
       begin_editing: () => {},
       keep_look: ({ name, look }) => {
@@ -574,6 +600,15 @@
       six_knobs: ({ name }) => knobsChosen.get(name) || sixKnobsGuessedFor(demoParameters(screenOf(name)).params.map((control) => control.name)),
       choose_six_knobs: ({ name, knobs }) => { knobsChosen.set(name, { ...knobs, firstGuess: false, controls: demoParameters(screenOf(name)).params.map((control) => control.name) }); },
       put_effect_on_card: ({ name }) => new Promise((resolve) => setTimeout(() => resolve({ done: true, report: DEMO_REPORT, onTheCard: { folder: `/Volumes/MPC SAMPLE/VST2 Plugins/Demo - VST - ${name}`, replaced: false } }), 900)),
+      // The file the demo brings in is always a copy of the plugin it already has, so the review can be tried.
+      plugins_a_file_is_a_copy_of: () => plugins.filter((plugin) => plugin.name === DEMO_IMPORT).map((plugin) => plugin.name),
+      changes_brought_back: () => new Promise((resolve) => setTimeout(() => resolve(DEMO_CHANGES_BROUGHT_BACK), 300)),
+      changed_lines: () => DEMO_CHANGED_LINES,
+      take_changes: ({ name, parts }) => {
+        if (parts.includes("sounds")) soundsSetAside.add(name);
+        return { versionKept: 3, soundsWereSetAside: parts.includes("sounds") };
+      },
+      put_sounds_back: ({ name }) => soundsSetAside.delete(name),
       // The demo keeps no guide's words until one has been made, and takes a moment to pretend the AI is writing.
       guide_state: ({ name }) => ({ built: true, written: guidesWritten.has(name) }),
       make_guide: ({ name, writeAgain }) => {

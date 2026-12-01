@@ -25,7 +25,9 @@ use crate::delivery::{self, DeliveryError, Mpc};
 use crate::card_plugin::{self, NotPutOnTheCard, OnTheCard};
 use crate::device_app::{self, NotMade};
 use crate::sample_knobs::{self, ShownToTheMusician};
+use crate::changes_brought_back::{self, BroughtBack, NotTaken, Part, Taken};
 use crate::gate::{Gate, GateReport};
+use crate::handover;
 use crate::history::{self, Version};
 use crate::instructions;
 use crate::kept_look::{self, NotKept};
@@ -162,6 +164,11 @@ pub enum MakeError {
     NotPutOnTheCard(NotPutOnTheCard),
     /// The knobs for the MPC Sample cannot be followed, for these reasons.
     KnobsNotFollowed(Vec<String>),
+    /// The file that came back could not be unpacked to be looked at.
+    NotLookedAt(NotTakenIn),
+    /// The file is no copy of the plugin of this name.
+    NotACopy(String),
+    ChangesNotTaken(NotTaken),
     Io(io::Error),
 }
 
@@ -197,6 +204,9 @@ impl fmt::Display for MakeError {
             MakeError::NotPutOnTheCard(problem) => write!(formatter, "{problem}"),
             MakeError::KnobsNotFollowed(problems) => write!(formatter, "{}", problems.join(" ")),
             MakeError::NotSentToTheSample(problem) => write!(formatter, "{problem}"),
+            MakeError::NotLookedAt(problem) => write!(formatter, "{problem}"),
+            MakeError::NotACopy(name) => write!(formatter, "That file is not a copy of `{name}`: it has another maker, is another kind of plugin, or goes by other letters on the MPC. Bring it in as a new plugin."),
+            MakeError::ChangesNotTaken(problem) => write!(formatter, "{problem}"),
             MakeError::Io(cause) => write!(formatter, "A file could not be used: {cause}"),
         }
     }
@@ -241,6 +251,12 @@ impl From<NotListed> for MakeError {
 impl From<ArtError> for MakeError {
     fn from(problem: ArtError) -> Self {
         MakeError::Art(problem)
+    }
+}
+
+impl From<NotTaken> for MakeError {
+    fn from(problem: NotTaken) -> Self {
+        MakeError::ChangesNotTaken(problem)
     }
 }
 
@@ -563,15 +579,62 @@ impl Maker {
     }
 
     /// Packs the plugin's project into one file to hand to somebody else. Its builds, its earlier versions and its
-    /// conversation stay behind.
+    /// conversation stay behind. The file says which plugin it is a copy of, and what went into it is
+    /// remembered, so a copy that comes back can be told from this one part by part.
     pub fn export_project(&self, plugin_name: &str, into: &Path) -> Result<(), MakeError> {
-        Ok(project_file::pack(&self.existing_plugin(plugin_name)?, into)?)
+        Ok(handover::hand_over(&self.existing_plugin(plugin_name)?, into)?)
     }
 
     /// Takes in a project from a packed file or from a folder as a new plugin, and returns the plugin's name.
     /// Nothing of it is run, and a plugin that is already there is never replaced.
     pub fn import_project(&self, from: &Path, named: Option<&str>) -> Result<String, NotTakenIn> {
-        project_file::take_in(from, &self.plugins_dir, named)
+        handover::take_in_handed_over(from, &self.plugins_dir, named)
+    }
+
+    /// Takes a project in beside the plugin it is a copy of, as a plugin of its own from now on.
+    pub fn import_as_a_plugin_of_its_own(&self, from: &Path, named: Option<&str>) -> Result<String, NotTakenIn> {
+        let name = self.import_project(from, named)?;
+        handover::make_a_plugin_of_its_own(&self.plugins_dir.join(&name))?;
+        Ok(name)
+    }
+
+    /// The plugins among the musician's own that the project at `from` can be reviewed against: the plugin
+    /// it is a copy of first, then any it started from a file of. None for a stranger's. The project is
+    /// unpacked to be looked at and nothing of it lands among the plugins.
+    pub fn plugins_it_is_a_copy_of(&self, from: &Path) -> Result<Vec<String>, NotTakenIn> {
+        let looked_at = project_file::unpack_to_look_at(from)?;
+        let mine: Vec<String> = library::list_plugins(&self.plugins_dir).into_iter().map(|plugin| plugin.name).collect();
+        let (the_same, the_rest): (Vec<String>, Vec<String>) = mine.into_iter().partition(|name| changes_brought_back::is_the_same_plugin(&self.plugins_dir.join(name), &looked_at));
+        let started_from = the_rest.into_iter().filter(|name| changes_brought_back::started_from_a_file_of(&self.plugins_dir.join(name), &looked_at));
+        Ok(the_same.into_iter().chain(started_from).collect())
+    }
+
+    /// Sets the copy at `from` beside the plugin it came back to, to be told part by part and taken from.
+    pub fn brought_back(&self, plugin_name: &str, from: &Path) -> Result<BroughtBack, MakeError> {
+        let plugin_dir = self.existing_plugin(plugin_name)?;
+        let looked_at = project_file::unpack_to_look_at(from).map_err(MakeError::NotLookedAt)?;
+        if !changes_brought_back::is_a_copy_of(&plugin_dir, &looked_at) {
+            return Err(MakeError::NotACopy(plugin_name.to_string()));
+        }
+        Ok(BroughtBack::beside(&plugin_dir, looked_at)?)
+    }
+
+    /// Takes these parts of the copy at `from` into the plugin. How the plugin was is kept as a version
+    /// first, and nothing is written unless the parts go together.
+    pub fn take_changes(&self, plugin_name: &str, from: &Path, parts: &[Part]) -> Result<Taken, MakeError> {
+        let file_name = from.file_name().unwrap_or_default().to_string_lossy();
+        Ok(self.brought_back(plugin_name, from)?.take(parts, &file_name)?)
+    }
+
+    /// Puts the plugin's sound files back as they were before changes were last taken. Says whether any
+    /// were set aside.
+    pub fn put_sounds_back(&self, plugin_name: &str) -> Result<bool, MakeError> {
+        Ok(changes_brought_back::put_sounds_back(&self.existing_plugin(plugin_name)?)?)
+    }
+
+    /// Whether sound files are set aside for the plugin, from the last time changes were taken.
+    pub fn has_sounds_set_aside(&self, plugin_name: &str) -> Result<bool, MakeError> {
+        Ok(changes_brought_back::has_sounds_set_aside(&self.existing_plugin(plugin_name)?))
     }
 
     /// Takes in a plugin of the Open MPC catalog as its makers wrote it, and returns the plugin's name. Its

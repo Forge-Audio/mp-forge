@@ -943,6 +943,16 @@ body.new-as-a-knob-fx .not-for-knob-fx { display: none; }
 body:not(.as-a-knob-fx) .knob-fx-view { display: none; }
 body.as-a-knob-fx :is(.mirror-row, #edit-look, #presets) { display: none; }
 .edit-look-button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+/* A copy that came back, part by part. Each part is a box of its own, and a file's changed lines are read in
+   the letters code is written in. */
+.changed-part { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 2px solid var(--line); }
+.changed-part-heading { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.changed-thing { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.changed-thing .item-button { margin-left: auto; }
+.changed-lines { max-height: 260px; overflow: auto; padding: 6px 8px; border: 2px solid var(--line); font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+.changed-line.added { background: color-mix(in srgb, #3fa34d 30%, transparent); }
+.changed-line.gone { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.changed-line.left-out { opacity: 0.6; }
 .six-knobs-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .six-knobs-seat { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 /* While something new is only being described there is no device to show yet, and the drawing would hold the

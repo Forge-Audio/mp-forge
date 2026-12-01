@@ -137,6 +137,11 @@ pub(crate) fn write_kit_in(code_folder: &Path) -> io::Result<()> {
     fs::write(code_folder.join(KIT_FILE), KIT)
 }
 
+/// Whether a file among an app's code goes by the kit's name. MP Forge writes that file afresh before every build.
+pub(crate) fn is_named_as_the_kit(within_the_code: &Path) -> bool {
+    within_the_code == Path::new(KIT_FILE)
+}
+
 /// Whether a file among an app's code is MP Forge's kit, exactly as MP Forge writes it.
 pub fn is_the_kit(within_the_code: &Path, written: &[u8]) -> bool {
     within_the_code == Path::new(KIT_FILE) && written == KIT.as_bytes()

@@ -34,6 +34,8 @@ use workbench_engine::layers::layer_from;
 use workbench_engine::library;
 use workbench_engine::link_program;
 use workbench_engine::look::{look_from, look_of};
+use workbench_engine::changes_brought_back::{Part, has_sounds_set_aside};
+use workbench_engine::line_diff;
 use workbench_engine::lucky_find::{self, Find, Hunt};
 use workbench_engine::ollama;
 use workbench_engine::online;
@@ -126,6 +128,7 @@ pub fn open_plugin(name: String, workbench: State<Workbench>) -> Result<Value, S
         "look": look_of(&plugin_dir).unwrap_or_default().as_json(),
         "builtAt": built_screen_file(&plugin_dir).map(|screen_file| when_written(&screen_file)),
         "streams": payloads::streams(&online::streams_of(&plugin_dir).unwrap_or_default()),
+        "soundsSetAside": has_sounds_set_aside(&plugin_dir),
     }))
 }
 
@@ -562,12 +565,58 @@ pub fn choose_plugin_to_import(as_a_folder: bool, app: AppHandle) -> Result<Opti
     picked.map(|picked| picked.into_path().map_err(|problem| format!("That cannot be used: {problem}."))).transpose()
 }
 
-/// Takes the picked project in as a new plugin, under `named` when a name is given. Nothing of it is run.
-/// Answers with the new plugin's `name`, or with `nameTaken` when there is already a plugin of its name,
-/// so the musician can pick another.
+/// The plugins among the musician's own that the picked project can be reviewed against, the one it is a
+/// copy of first. None when it is a stranger's. The project is only looked at: nothing of it is run and
+/// nothing lands among the plugins.
 #[tauri::command(async)]
-pub fn import_plugin(from: PathBuf, named: Option<String>, workbench: State<Workbench>) -> Result<Value, String> {
-    match workbench.maker()?.import_project(&from, named.as_deref()) {
+pub fn plugins_a_file_is_a_copy_of(from: PathBuf, workbench: State<Workbench>) -> Result<Vec<String>, String> {
+    workbench.maker()?.plugins_it_is_a_copy_of(&from).map_err(|not_looked_at| not_looked_at.to_string())
+}
+
+/// What differs in the copy at `from` from the plugin it came back to, part by part, with who changed each
+/// part where that is known.
+#[tauri::command(async)]
+pub fn changes_brought_back(name: String, from: PathBuf, workbench: State<Workbench>) -> Result<Value, String> {
+    let _claim = workbench.claim_to_change_by_hand(&name)?;
+    let brought_back = workbench.maker()?.brought_back(&name, &from).map_err(explain)?;
+    Ok(payloads::changes_brought_back(&brought_back.review()))
+}
+
+/// One file of the copy at `from` beside the plugin's own, as the lines near what changed.
+#[tauri::command(async)]
+pub fn changed_lines(name: String, from: PathBuf, thing: String, workbench: State<Workbench>) -> Result<Value, String> {
+    let brought_back = workbench.maker()?.brought_back(&name, &from).map_err(explain)?;
+    let lines = brought_back.lines_of(&thing).ok_or(NOT_READ_AS_LINES)?;
+    Ok(payloads::changed_lines(&line_diff::near_what_changed(&lines, LINES_SHOWN_AROUND_A_CHANGE)))
+}
+
+/// Takes the chosen parts of the copy at `from` into the plugin. How the plugin was is kept as a version
+/// first. Answers with that version and whether sound files were set aside.
+#[tauri::command(async)]
+pub fn take_changes(name: String, from: PathBuf, parts: Vec<String>, workbench: State<Workbench>) -> Result<Value, String> {
+    let parts: Vec<Part> = parts.iter().map(|word| Part::called(word).ok_or(NO_SUCH_PART)).collect::<Result<_, _>>()?;
+    let _claim = workbench.claim_to_check(&name)?;
+    let taken = workbench.maker()?.take_changes(&name, &from, &parts).map_err(explain)?;
+    Ok(payloads::changes_taken(&taken))
+}
+
+/// Puts the plugin's sound files back as they were before changes were last taken. Answers whether any
+/// were set aside.
+#[tauri::command]
+pub fn put_sounds_back(name: String, workbench: State<Workbench>) -> Result<bool, String> {
+    let _claim = workbench.claim_to_change_by_hand(&name)?;
+    workbench.maker()?.put_sounds_back(&name).map_err(explain)
+}
+
+/// Takes the picked project in as a new plugin, under `named` when a name is given. Nothing of it is run.
+/// A copy of a plugin the musician already has comes in `as_its_own`, so the two are never taken for each
+/// other. Answers with the new plugin's `name`, or with `nameTaken` when there is already a plugin of its
+/// name, so the musician can pick another.
+#[tauri::command(async)]
+pub fn import_plugin(from: PathBuf, named: Option<String>, as_its_own: Option<bool>, workbench: State<Workbench>) -> Result<Value, String> {
+    let maker = workbench.maker()?;
+    let taken_in = if as_its_own == Some(true) { maker.import_as_a_plugin_of_its_own(&from, named.as_deref()) } else { maker.import_project(&from, named.as_deref()) };
+    match taken_in {
         Ok(name) => Ok(json!({ "name": name })),
         Err(NotTakenIn::NameTaken(name)) => Ok(json!({ "nameTaken": name })),
         Err(not_taken_in) => Err(not_taken_in.to_string()),
@@ -831,6 +880,9 @@ enum ChosenAi {
     ChatGptPlan(ChosenModel),
 }
 
+const NOT_READ_AS_LINES: &str = "That is not a file of the copy that can be read line by line.";
+const NO_SUCH_PART: &str = "That is not a part of a plugin that can be taken.";
+const LINES_SHOWN_AROUND_A_CHANGE: usize = 3;
 const CHATGPT_NOT_SIGNED_IN: &str = "Sign in with ChatGPT first: pick one of its models from the menu at the top.";
 
 const CODEX_NOT_SIGNED_IN: &str = "Codex is not signed in. Run `codex login` in a terminal and sign in with your ChatGPT account, then try again.";

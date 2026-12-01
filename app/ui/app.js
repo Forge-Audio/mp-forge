@@ -19,6 +19,7 @@
   const sampleSend = window.sampleSend;
   const sampleEffect = window.sampleEffect;
   const sixKnobs = window.sixKnobs;
+  const changesReview = window.changesReview;
   const effectCard = window.effectCard;
   const lookEditor = window.lookEditor;
   const { element, remember, recall } = window.helpers;
@@ -81,7 +82,10 @@
   const NOT_ON_THE_CARD_UNTIL_SAFE = "An effect has to pass its safety check before it can go onto an MPC Sample's card. Press the status at the top to run the check.";
   const KNOBS_WERE_KEPT = "The six knobs for the MPC Sample were kept. They go into the effect at its next safety check.";
   const KINDS_IN_WORDS = { effect: "Effect", instrument: "Instrument", "sample-app": "MPC Sample app" };
-  const IMPORTED_AND_NOT_RUN = "**Brought in.** Nothing of it has been run yet. Run the safety check to build it, then you can see its screen, play it and change it.";
+  const SOUNDS_CAN_BE_PUT_BACK = "**Put sound files back** in the plugin's menu undoes the sound files.";
+  const SOUNDS_WERE_PUT_BACK = "**The sound files are back** as they were before the changes were taken.";
+  const NO_SOUNDS_TO_PUT_BACK = "No sound files are set aside for this plugin.";
+  const IMPORTED_AND_BEING_CHECKED = "**Brought in.** Its safety check runs straight away, and the status at the top shows how it goes. Once it has passed you can see its screen, play it and change it.";
   const NO_SUCH_VERSION = "That version could not be found, so nothing was changed.";
   const NOT_SENT_UNTIL_SAFE = "A plugin has to pass its safety check before it can be sent to your MPC. Press the status at the top to run the check.";
   const NOT_PUT_ON_THE_SAMPLE_UNTIL_SAFE = "An app has to pass its safety check before it can go onto your MPC Sample. Press the status at the top to run the check.";
@@ -146,6 +150,7 @@
     putOnCard: document.getElementById("put-on-card"),
     sixKnobsRow: document.getElementById("six-knobs-plugin"),
     cardRow: document.getElementById("card-plugin"),
+    soundsBackRow: document.getElementById("sounds-back-plugin"),
     exportPlugin: document.getElementById("export-plugin"),
     listPlugin: document.getElementById("list-plugin"),
     renamePlugin: document.getElementById("rename-plugin"),
@@ -621,6 +626,7 @@
     page.tryAsKnobFx.hidden = !canBeTriedAsAKnobFx(plugin);
     page.tryAsKnobFx.setAttribute("aria-pressed", String(isTried));
     page.sixKnobsRow.hidden = page.cardRow.hidden = !isAnEffect(plugin);
+    page.soundsBackRow.hidden = !hasSoundsSetAside(plugin);
     if (!isTried) sampleEffect.hide();
     else if (!sampleEffect.isShowing(plugin)) showOnTheDrawingWithItsKnobs(plugin);
   }
@@ -1721,18 +1727,69 @@
   }
 
   // Takes the picked plugin in, asking for another name for as long as the one it would have is taken.
+  // `coming.asItsOwn` brings a copy of a plugin the musician has in beside it, as a plugin of its own.
   // Answers with the name it came in under, or with nothing when the musician gave up.
-  async function takeIn(from, named) {
-    const taken = await ask("import_plugin", { from, named: named || null });
+  async function takeIn(coming) {
+    const taken = await ask("import_plugin", { from: coming.from, named: coming.named || null, asItsOwn: Boolean(coming.asItsOwn) });
     if (taken.name) return taken.name;
     const anotherName = await askForAnotherName(page.appSheet, taken.nameTaken);
-    return anotherName ? takeIn(from, anotherName) : null;
+    return anotherName ? takeIn({ ...coming, named: anotherName }) : null;
   }
 
+  function hasSoundsSetAside(plugin) {
+    return Boolean(plugin && plugin.soundsSetAside);
+  }
+
+  function wordsAboutTaking(parts, taken, isSampleApp) {
+    const tookWhat = `**Took ${changesReview.namesOf(parts, isSampleApp).join(", ")}** from their copy.`;
+    const undoneBy = `Version ${taken.versionKept} holds how it was.`;
+    return [tookWhat, undoneBy, taken.soundsWereSetAside ? SOUNDS_CAN_BE_PUT_BACK : ""].filter(Boolean).join(" ");
+  }
+
+  // Shows what differs in the copy that came back, takes the parts the musician ticks, and builds and checks
+  // the plugin again so its preview and its sound match what was taken.
+  async function reviewChangesTo(pluginName, from) {
+    await open(pluginName);
+    const parts = await changesReview.chooseParts(page.appSheet, pluginName, from);
+    if (!parts || !parts.length) return;
+    livePlayer.follow(null);
+    samplePlayer.stopIfItIs(pluginName);
+    const taken = await ask("take_changes", { name: pluginName, from, parts });
+    addMessage(pluginName, { kind: "note", text: wordsAboutTaking(parts, taken, isShownForTheSample()) });
+    await foldOldVersions(pluginName);
+    await runSafetyCheck(pluginName);
+    if (state.openName === pluginName) await open(pluginName);
+  }
+
+  // A file that is a copy of a plugin the musician has is reviewed against it, or brought in beside it.
+  async function bringIn(from) {
+    const copiesOf = await ask("plugins_a_file_is_a_copy_of", { from });
+    const answer = copiesOf.length ? await changesReview.askWhatToDoWith(page.appSheet, copiesOf) : { wanted: changesReview.AS_A_NEW_PLUGIN };
+    if (!answer) return;
+    if (answer.wanted === changesReview.REVIEW) return reviewChangesTo(answer.against, from);
+    const pluginName = await takeIn({ from, asItsOwn: copiesOf.length > 0 });
+    if (pluginName) await showImported(pluginName);
+  }
+
+  async function putSoundsBack() {
+    const pluginName = state.openName;
+    try {
+      const wereSetAside = await ask("put_sounds_back", { name: pluginName });
+      addMessage(pluginName, { kind: "note", text: wereSetAside ? SOUNDS_WERE_PUT_BACK : NO_SOUNDS_TO_PUT_BACK });
+      if (wereSetAside) await runSafetyCheck(pluginName);
+      if (state.openName === pluginName) await open(pluginName);
+    } catch (problem) {
+      addMessage(pluginName, { kind: "problem", text: describeProblem(problem) });
+    }
+  }
+
+  // What was brought in is opened and its safety check run at once, since nothing of it is built until then
+  // and its screen cannot be shown.
   async function showImported(pluginName, credit) {
     await refreshLibrary();
     await open(pluginName);
-    addMessage(pluginName, { kind: "note", text: [IMPORTED_AND_NOT_RUN, credit, whereItGoesOnline(state.openPlugin)].filter(Boolean).join(" ") });
+    addMessage(pluginName, { kind: "note", text: [IMPORTED_AND_BEING_CHECKED, credit, whereItGoesOnline(state.openPlugin)].filter(Boolean).join(" ") });
+    await runSafetyCheck(pluginName);
   }
 
   // Takes a catalog plugin in as its makers wrote it, asking for another name for as long as its own is taken.
@@ -1770,8 +1827,7 @@
     if (!what) return;
     try {
       const from = await ask("choose_plugin_to_import", { asAFolder: what.asAFolder });
-      const pluginName = from && (await takeIn(from));
-      if (pluginName) await showImported(pluginName);
+      if (from) await bringIn(from);
     } catch (problem) {
       addMessage(state.openName, { kind: "problem", text: describeProblem(problem) });
     }
@@ -1984,6 +2040,7 @@
       appMenu.row(`${whereTheOpenPluginGoes()}…`, sendOpenPluginToMpc, cannotBeTouched || !canBeSent()),
       ...forAnEffectOnly(appMenu.row("Six knobs for MPC Sample…", chooseTheSixKnobs, cannotBeTouched)),
       ...forAnEffectOnly(appMenu.row("Export to MPC Sample…", putOpenEffectOnTheCard, cannotBeTouched)),
+      ...(hasSoundsSetAside(state.openPlugin) ? [appMenu.row("Put sound files back", putSoundsBack, cannotBeTouched)] : []),
       ...forAPluginOnly(appMenu.row("Edit the look", editTheLook, page.editLook.disabled)),
       appMenu.row("Versions…", showVersions, page.goBack.disabled),
       appMenu.row("Run the safety check", checkOpenPlugin, !canBeChecked()),
@@ -2201,6 +2258,7 @@
     page.tryAsKnobFx.addEventListener("click", toggleTryingAsAKnobFx);
     [page.chooseSixKnobs, page.sixKnobsRow].forEach((button) => button.addEventListener("click", chooseTheSixKnobs));
     [page.putOnCard, page.cardRow].forEach((button) => button.addEventListener("click", putOpenEffectOnTheCard));
+    page.soundsBackRow.addEventListener("click", putSoundsBack);
     page.importPlugin.addEventListener("click", importAPlugin);
     page.renamePlugin.addEventListener("click", renameOpenPlugin);
     page.deletePlugin.addEventListener("click", deleteOpenPlugin);
@@ -2219,7 +2277,7 @@
   // The menu for the open plugin closes as soon as one of its rows is picked.
   function connectMoreMenu() {
     const moreMenu = window.popupMenu(page.moreButton, page.moreMenu);
-    [page.guidePlugin, page.exportPlugin, page.listPlugin, page.sixKnobsRow, page.cardRow, page.renamePlugin, page.deletePlugin].forEach((row) => row.addEventListener("click", moreMenu.close));
+    [page.guidePlugin, page.exportPlugin, page.listPlugin, page.sixKnobsRow, page.cardRow, page.soundsBackRow, page.renamePlugin, page.deletePlugin].forEach((row) => row.addEventListener("click", moreMenu.close));
   }
 
   // One plus button offers both things that can be added. Picking either closes the menu and opens its file picker.

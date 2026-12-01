@@ -14,6 +14,7 @@ use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use flate2::Compression;
 use flate2::read::GzDecoder;
@@ -21,6 +22,7 @@ use flate2::write::GzEncoder;
 use serde_json::{Value, json};
 
 use crate::art_shelf::is_art_file_name;
+use crate::handover::{HANDOVER_FILE, Handover};
 use crate::maker::is_usable_name;
 use crate::origin::{ORIGIN_FILE, Origin};
 use crate::plugin_name;
@@ -30,16 +32,19 @@ use crate::sample_knobs::{SIX_KNOBS_FILE, SixKnobs};
 /// What a packed project's file name ends with.
 pub const PROJECT_FILE_ENDING: &str = "mpforge";
 
-const MANIFEST: &str = "plugin.json";
+pub(crate) const MANIFEST: &str = "plugin.json";
 /// The words of the plugin's guide, the addresses it brings sound in from and the knobs it is played with on an
 /// MPC Sample are among them, when it has them.
 /// So are the licence it is shared under, by any of the names such a file goes by, and the note of where it
 /// came from: both have to stay with somebody else's work wherever it goes.
 const OTHER_FILES_AT_THE_TOP: [&str; 13] =
     ["ui.json", "README.md", "DESIGN.md", "pictures.json", "look.json", "guide.json", "online.json", SIX_KNOBS_FILE, ORIGIN_FILE, "LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"];
+/// What only a packed file carries: the note of which plugin it is a copy of. A plugin keeps that note out of
+/// sight, so it is no part of what a folder or a listing holds.
+const ONLY_IN_A_PACKED_FILE: [&str; 1] = [HANDOVER_FILE];
 /// The names a project's licence goes by, each of them carried.
 pub(crate) const LICENSE_FILES: [&str; 4] = ["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"];
-const CODE_FOLDER: &str = "src";
+pub(crate) const CODE_FOLDER: &str = "src";
 const CODE_FILE_ENDING: &str = "cpp";
 const ARTWORK_FOLDER: &str = "artwork";
 const MEGABYTE: u64 = 1024 * 1024;
@@ -123,21 +128,69 @@ fn not_a_project(why: impl Into<String>) -> NotTakenIn {
 
 /// Packs the plugin's project into one file. A file already there is replaced.
 pub fn pack(plugin_dir: &Path, into: &Path) -> io::Result<()> {
-    let top_folder = PathBuf::from(plugin_dir.file_name().unwrap_or_default());
-    let mut packed = tar::Builder::new(GzEncoder::new(File::create(into)?, Compression::default()));
-    for carried in carried_files_in(plugin_dir) {
-        packed.append_path_with_name(plugin_dir.join(&carried), top_folder.join(&carried))?;
-    }
+    packed_into(plugin_dir, into)?.into_inner()?.finish()?;
+    Ok(())
+}
+
+/// Packs the plugin's project into one file to hand to somebody, with the note of which plugin it is a copy
+/// of and which file this is.
+pub fn pack_with_note(plugin_dir: &Path, into: &Path, handover: &Handover) -> io::Result<()> {
+    let mut packed = packed_into(plugin_dir, into)?;
+    let note = handover.as_written();
+    let mut described = tar::Header::new_gnu();
+    described.set_size(note.len() as u64);
+    described.set_mode(0o644);
+    packed.append_data(&mut described, top_folder_of(plugin_dir).join(HANDOVER_FILE), note.as_bytes())?;
     packed.into_inner()?.finish()?;
     Ok(())
+}
+
+fn packed_into(plugin_dir: &Path, into: &Path) -> io::Result<tar::Builder<GzEncoder<File>>> {
+    let mut packed = tar::Builder::new(GzEncoder::new(File::create(into)?, Compression::default()));
+    for carried in carried_files_in(plugin_dir) {
+        packed.append_path_with_name(plugin_dir.join(&carried), top_folder_of(plugin_dir).join(&carried))?;
+    }
+    Ok(packed)
+}
+
+fn top_folder_of(plugin_dir: &Path) -> PathBuf {
+    PathBuf::from(plugin_dir.file_name().unwrap_or_default())
 }
 
 /// Takes a project in from a packed file or from a folder, as a new plugin in `plugins_dir`, and returns the
 /// plugin's name. `named` gives it another name than its own. A plugin that is already there is never replaced.
 pub fn take_in(from: &Path, plugins_dir: &Path, named: Option<&str>) -> Result<String, NotTakenIn> {
     let mut arriving = Arriving::begin_in(plugins_dir)?;
-    if from.is_dir() { arriving.take_folder(from)? } else { arriving.take_packed(File::open(from)?, &PACKED_BY_MP_FORGE)? }
+    arriving.take_whatever_is_at(from)?;
     arriving.land_among(plugins_dir, named)
+}
+
+/// A project unpacked only to be looked at, in a folder away from the plugins so it is never listed as one.
+/// It went through every check a project taken in goes through, and its manifest is written afresh. The
+/// folder goes when this does.
+pub struct LookedAt {
+    arriving: Arriving,
+    /// The name the project gives itself.
+    pub name: String,
+    /// The note it carried of which plugin it is a copy of, when it carried one.
+    pub handover: Option<Handover>,
+}
+
+impl LookedAt {
+    pub fn folder(&self) -> &Path {
+        &self.arriving.folder
+    }
+}
+
+/// Unpacks a project from a packed file or a folder to be looked at. Nothing lands among the plugins.
+pub fn unpack_to_look_at(from: &Path) -> Result<LookedAt, NotTakenIn> {
+    static LOOKS_SO_FAR: AtomicU64 = AtomicU64::new(0);
+    let apart = std::env::temp_dir().join(format!("mp-forge-looking-{}-{}", std::process::id(), LOOKS_SO_FAR.fetch_add(1, Ordering::Relaxed)));
+    let mut arriving = Arriving::begin_at(apart)?;
+    arriving.take_whatever_is_at(from)?;
+    let name = arriving.write_manifest_afresh()?;
+    let handover = arriving.take_out_the_handover();
+    Ok(LookedAt { arriving, name, handover })
 }
 
 /// Takes in somebody else's plugin from its source, packed as its makers keep it, and notes where it came from.
@@ -177,7 +230,7 @@ fn largest_allowed(inside_the_project: &Path) -> Option<u64> {
     let parts = plain_parts_of(inside_the_project)?;
     let (file_name, folder) = parts.split_last()?;
     if folder.is_empty() {
-        let is_known = *file_name == MANIFEST || OTHER_FILES_AT_THE_TOP.contains(file_name);
+        let is_known = *file_name == MANIFEST || OTHER_FILES_AT_THE_TOP.contains(file_name) || ONLY_IN_A_PACKED_FILE.contains(file_name);
         return is_known.then_some(LARGEST_WRITTEN_FILE);
     }
     let shelf = SHELVES.iter().find(|shelf| shelf.folder == folder)?;
@@ -196,7 +249,7 @@ fn plain_parts_of(path: &Path) -> Option<Vec<&str>> {
 }
 
 /// The path as it is written on every system, whatever this one puts between a folder and a file.
-fn written_with_slashes(inside_the_project: &Path) -> String {
+pub(crate) fn written_with_slashes(inside_the_project: &Path) -> String {
     plain_parts_of(inside_the_project).unwrap_or_default().join("/")
 }
 
@@ -215,10 +268,34 @@ struct Arriving {
 
 impl Arriving {
     fn begin_in(plugins_dir: &Path) -> io::Result<Self> {
-        let folder = plugins_dir.join(FOLDER_WHILE_ARRIVING);
+        Arriving::begin_at(plugins_dir.join(FOLDER_WHILE_ARRIVING))
+    }
+
+    fn begin_at(folder: PathBuf) -> io::Result<Self> {
         remove_if_there(&folder)?;
         fs::create_dir_all(&folder)?;
         Ok(Arriving { folder, files: 0, bytes: 0 })
+    }
+
+    fn take_whatever_is_at(&mut self, from: &Path) -> Result<(), NotTakenIn> {
+        if from.is_dir() { self.take_folder(from) } else { self.take_packed(File::open(from)?, &PACKED_BY_MP_FORGE) }
+    }
+
+    /// The note of which plugin this is a copy of, taken from the top of the project, where only a packed
+    /// file carries it.
+    fn take_out_the_handover(&self) -> Option<Handover> {
+        let at_the_top = self.folder.join(HANDOVER_FILE);
+        let note = fs::read_to_string(&at_the_top).ok();
+        let _ = fs::remove_file(at_the_top);
+        Handover::written_in(&note?)
+    }
+
+    /// A copy taken in is the same plugin as the one it was packed from, and remembers the file it came in.
+    fn keep_the_handover(&self) -> io::Result<()> {
+        match self.take_out_the_handover() {
+            Some(carried) => carried.of_a_copy_taken_in().kept_with(&self.folder).map(|_| ()),
+            None => Ok(()),
+        }
     }
 
     fn take_folder(&mut self, project: &Path) -> Result<(), NotTakenIn> {
@@ -232,6 +309,7 @@ impl Arriving {
     /// is already there is never replaced.
     fn land_among(self, plugins_dir: &Path, named: Option<&str>) -> Result<String, NotTakenIn> {
         let own_name = self.write_manifest_afresh()?;
+        self.keep_the_handover()?;
         let name = named.unwrap_or(&own_name);
         if !is_usable_name(name) {
             return Err(NotTakenIn::UnusableName(name.to_string()));
@@ -322,7 +400,7 @@ fn remove_if_there(folder: &Path) -> io::Result<()> {
 }
 
 /// A manifest holding only what one may say, each thing checked. An app for the MPC Sample stays one.
-fn manifest_afresh(arrived: &Value) -> Result<Value, NotTakenIn> {
+pub(crate) fn manifest_afresh(arrived: &Value) -> Result<Value, NotTakenIn> {
     if arrived["kind"] == sample_app::KIND { manifest_of_a_sample_app(arrived) } else { manifest_of_a_plugin(arrived) }
 }
 
