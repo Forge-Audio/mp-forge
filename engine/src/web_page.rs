@@ -178,6 +178,7 @@ fn stretch_of(words: &str, from: usize) -> Result<Page, NotRead> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::ToSocketAddrs;
 
     fn is_open(address: &str) -> bool {
         is_on_the_open_web(address.parse().unwrap())
@@ -218,8 +219,24 @@ mod tests {
 
     #[test]
     fn a_page_on_this_computer_is_refused_however_its_address_is_written() {
-        for near in ["http://127.0.0.1/", "http://localhost/", "http://[::1]/", "http://0.0.0.0/", "http://192.168.1.20/", "http://2130706433/", "http://[::ffff:127.0.0.1]/"] {
+        for near in ["http://127.0.0.1/", "http://localhost/", "http://[::1]/", "http://0.0.0.0/", "http://192.168.1.20/", "http://[::ffff:127.0.0.1]/"] {
             assert_eq!(read(near, 0), Err(NotRead::NotOnTheOpenWeb), "{near}");
+        }
+    }
+
+    /// Some systems read a bare number as an address, and this one is then this computer. Windows takes it
+    /// for a name nobody has. Either way nothing is connected to.
+    #[test]
+    fn a_bare_number_that_may_stand_for_this_computer_is_never_connected_to() {
+        let this_computer_as_a_number = "2130706433";
+        let is_read_as_an_address_here = (this_computer_as_a_number, 80).to_socket_addrs().is_ok_and(|mut found| found.next().is_some());
+
+        let refused = read(&format!("http://{this_computer_as_a_number}/"), 0).unwrap_err();
+
+        if is_read_as_an_address_here {
+            assert_eq!(refused, NotRead::NotOnTheOpenWeb);
+        } else {
+            assert!(matches!(refused, NotRead::Unreachable(_)), "{refused:?}");
         }
     }
 
