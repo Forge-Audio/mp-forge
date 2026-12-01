@@ -943,6 +943,21 @@ body.new-as-a-knob-fx .not-for-knob-fx { display: none; }
 body:not(.as-a-knob-fx) .knob-fx-view { display: none; }
 body.as-a-knob-fx :is(.mirror-row, #edit-look, #presets) { display: none; }
 .edit-look-button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+/* Comments pinned to a spot or an area. The layer lets clicks through to what is under it, except on a pin,
+   and while the next click or drag leaves a comment. A bubble floats over everything, beside its pin. */
+.comment-pins { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.comment-pins.is-placing { pointer-events: auto; cursor: crosshair; touch-action: none; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* The area a comment is about. It never takes a click. It stands out while its pin is pointed at, while it
+   is being dragged out, and while its comment is being written. */
+.comment-area { position: absolute; box-sizing: border-box; pointer-events: none; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.comment-area.is-done { border-color: var(--line); background: none; opacity: 0.6; }
+.comment-area:is(.is-pointed-at, .is-being-drawn, .is-being-written-about) { border-style: solid; background: color-mix(in srgb, var(--accent) 26%, transparent); opacity: 1; }
+.comment-pin { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; padding: 0; display: grid; place-items: center; pointer-events: auto; cursor: pointer; border: 2px solid var(--line); background: var(--accent); color: var(--accent-ink); font: 12px/1 var(--label-letters); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5); }
+.comment-pin.is-done { background: var(--well); color: var(--ink); opacity: 0.7; }
+.comment-bubble { position: fixed; z-index: 50; width: min(320px, 80vw); display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 2px solid var(--line); background: var(--face); color: var(--ink); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5); }
+.comment-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.comment-box { resize: vertical; min-height: 84px; font: inherit; }
 /* A copy that came back, part by part. Each part is a box of its own, and a file's changed lines are read in
    the letters code is written in. */
 .changed-part { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 2px solid var(--line); }

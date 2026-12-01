@@ -23,6 +23,7 @@ pub mod chatgpt_plan;
 pub mod claude;
 pub mod claude_code;
 pub mod codex;
+pub mod comments;
 pub mod contact_sheet;
 pub mod control_parts;
 mod controls_stream;

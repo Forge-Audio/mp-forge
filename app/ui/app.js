@@ -20,6 +20,7 @@
   const sampleEffect = window.sampleEffect;
   const sixKnobs = window.sixKnobs;
   const changesReview = window.changesReview;
+  const comments = window.comments;
   const effectCard = window.effectCard;
   const lookEditor = window.lookEditor;
   const { element, remember, recall } = window.helpers;
@@ -145,6 +146,7 @@
     moreMenu: document.getElementById("more-menu"),
     guidePlugin: document.getElementById("guide-plugin"),
     tryAsKnobFx: document.getElementById("try-as-knob-fx"),
+    commentTool: document.getElementById("comment-tool"),
     knobFxDevice: document.getElementById("knob-fx-device"),
     chooseSixKnobs: document.getElementById("choose-six-knobs"),
     putOnCard: document.getElementById("put-on-card"),
@@ -597,7 +599,45 @@
     else samplePlayer.follow(null, page.sampleDevice);
     livePlayer.follow(!runsOnTheSample && plugin && plugin.builtAt ? plugin : null);
     if (!runsOnTheSample) drawAsOnAnMpc(plugin);
+    showCommentsOn(plugin, runsOnTheSample);
     drawStatus();
+  }
+
+  // The comments left on the open plugin, pinned to the page of its screen that is up, or to the drawing of
+  // the MPC Sample for an app. Something that is not made yet has nowhere to pin one.
+  function showCommentsOn(plugin, runsOnTheSample) {
+    const isMade = Boolean(plugin) && state.openName !== NEW_PLUGIN;
+    page.commentTool.hidden = !isMade;
+    if (!isMade) return comments.show(null);
+    const arranged = ((plugin.arrangement && plugin.arrangement.pages) || [])[state.screenPage];
+    comments.show({
+      pluginName: plugin.summary.name,
+      comments: plugin.comments || [],
+      onTheDrawing: runsOnTheSample,
+      pageName: runsOnTheSample ? "" : pageNamesOf(plugin)[state.screenPage] || "",
+      itemsOnThePage: (arranged && arranged.items) || [],
+    });
+  }
+
+  function commentsChanged(pluginName, kept) {
+    if (!state.openPlugin || state.openPlugin.summary.name !== pluginName) return;
+    state.openPlugin.comments = kept;
+    drawMirror();
+  }
+
+  function keepMakerName(name) {
+    page.makerName.value = name;
+    remember("maker", name);
+  }
+
+  function startComments() {
+    comments.start({ screen: page.screen, drawing: page.sampleDevice, sheet: page.appSheet }, {
+      onChanged: commentsChanged,
+      onProblem: (pluginName, problem) => addMessage(pluginName, { kind: "problem", text: describeProblem(problem) }),
+      onAskedOfTheAi: (pluginName, request) => askForAChange(pluginName, requestMadeNow(request)),
+      onPlacing: (isPlacing) => page.commentTool.setAttribute("aria-pressed", String(isPlacing)),
+      who: { name: () => page.makerName.value.trim(), keep: keepMakerName },
+    });
   }
 
   function isAnEffect(plugin) {
@@ -2256,6 +2296,7 @@
     page.exportPlugin.addEventListener("click", exportOpenPlugin);
     page.listPlugin.addEventListener("click", listOpenPluginOnOpenMpc);
     page.tryAsKnobFx.addEventListener("click", toggleTryingAsAKnobFx);
+    page.commentTool.addEventListener("click", comments.togglePlacing);
     [page.chooseSixKnobs, page.sixKnobsRow].forEach((button) => button.addEventListener("click", chooseTheSixKnobs));
     [page.putOnCard, page.cardRow].forEach((button) => button.addEventListener("click", putOpenEffectOnTheCard));
     page.soundsBackRow.addEventListener("click", putSoundsBack);
@@ -2403,6 +2444,7 @@
       { onProblem: (text) => addMessage(state.openName, { kind: "problem", text }) },
     );
     page.makerName.value = recall("maker") || "";
+    startComments();
     page.architect.checked = recall("architect") === "on";
     page.composer.querySelector(`input[name="made-for"][value="${recall("madeFor") || "mpc"}"]`).checked = true;
     state.triedAsKnobFx = isNewAsAKnobFx();

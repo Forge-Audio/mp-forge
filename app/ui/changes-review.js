@@ -15,7 +15,7 @@
   const REVIEW = "review";
   const AS_A_NEW_PLUGIN = "new";
   const THEM = "them";
-  const TITLES = { "how-it-works": "HOW IT WORKS", look: "THE LOOK YOU ARRANGED", sounds: "SOUND FILES", words: "WORDS", "name-card": "NAME CARD" };
+  const TITLES = { "how-it-works": "HOW IT WORKS", look: "THE LOOK YOU ARRANGED", sounds: "SOUND FILES", words: "WORDS", "name-card": "NAME CARD", comments: "COMMENTS" };
   const TITLE_OF_AN_APPS_WORKINGS = "THE APP";
   const WHAT_A_PART_HOLDS = {
     "how-it-works": "The code, the controls and pages, the drawn pictures, the six knobs, and whether it goes online.",
@@ -23,6 +23,7 @@
     sounds: "A sound file is added or replaced, never taken away. The ones replaced can be put back.",
     words: "The README and the guide.",
     "name-card": "Version, category, description, author, address and licence.",
+    comments: "Comments they left on a spot. Taking them adds theirs to yours.",
   };
   const WHO_CHANGED_IT = {
     them: "Only they changed this.",
@@ -31,6 +32,7 @@
     notKnown: "MP Forge does not know which of you changed this.",
   };
   const HOW_IT_DIFFERS = { new: "new in theirs", gone: "not in theirs", changed: "differs" };
+  const HOW_A_COMMENT_DIFFERS = "";
   const HALVES_OF_THE_MANIFEST = { "plugin.json: name card": "What the plugin says of itself", "plugin.json: channels": "Sound channels in and out" };
   const NOTHING_DIFFERS = "Nothing differs. Their copy and yours are alike in everything that can be taken.";
   const WHAT_TAKING_DOES = "MP Forge keeps a version first, takes what you tick, then runs the safety check.";
@@ -93,7 +95,7 @@
 
   function thingShown(file, thing) {
     const row = element("div", "changed-thing");
-    row.append(element("span", "", HALVES_OF_THE_MANIFEST[thing.thing] || thing.thing), element("span", "soft small", ` ${HOW_IT_DIFFERS[thing.how]}${linesWord(thing)}`));
+    row.append(element("span", "", HALVES_OF_THE_MANIFEST[thing.thing] || thing.thing), element("span", "soft small", ` ${file.isOfComments ? HOW_A_COMMENT_DIFFERS : HOW_IT_DIFFERS[thing.how]}${linesWord(thing)}`));
     const isReadBesideMine = thing.canBeRead && (thing.linesAdded || thing.linesGone);
     return isReadBesideMine ? [row, linesOpener(file, thing.thing, row)] : [row];
   }
@@ -108,7 +110,8 @@
     heading.append(tick, element("span", "field-label", titleOf(changed.part, isSampleApp)));
     const shown = element("div", "changed-part");
     const online = changed.goesOnlineAt.length ? [element("div", "sheet-problem", `Their copy brings sound in from: ${changed.goesOnlineAt.join(", ")}`)] : [];
-    shown.append(heading, element("div", "soft small", WHAT_A_PART_HOLDS[changed.part]), element("div", "small", WHO_CHANGED_IT[changed.changedBy]), ...online, ...changed.things.flatMap((thing) => thingShown(file, thing)));
+    const partOfTheFile = { ...file, isOfComments: changed.part === "comments" };
+    shown.append(heading, element("div", "soft small", WHAT_A_PART_HOLDS[changed.part]), element("div", "small", WHO_CHANGED_IT[changed.changedBy]), ...online, ...changed.things.flatMap((thing) => thingShown(partOfTheFile, thing)));
     return { shown, isTicked: () => tick.checked, part: changed.part };
   }
 

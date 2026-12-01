@@ -26,6 +26,7 @@ use crate::card_plugin::{self, NotPutOnTheCard, OnTheCard};
 use crate::device_app::{self, NotMade};
 use crate::sample_knobs::{self, ShownToTheMusician};
 use crate::changes_brought_back::{self, BroughtBack, NotTaken, Part, Taken};
+use crate::comments::{self, Comment};
 use crate::gate::{Gate, GateReport};
 use crate::handover;
 use crate::history::{self, Version};
@@ -169,6 +170,7 @@ pub enum MakeError {
     /// The file is no copy of the plugin of this name.
     NotACopy(String),
     ChangesNotTaken(NotTaken),
+    CommentNotKept(comments::NotKept),
     Io(io::Error),
 }
 
@@ -207,6 +209,7 @@ impl fmt::Display for MakeError {
             MakeError::NotLookedAt(problem) => write!(formatter, "{problem}"),
             MakeError::NotACopy(name) => write!(formatter, "That file is not a copy of `{name}`: it has another maker, is another kind of plugin, or goes by other letters on the MPC. Bring it in as a new plugin."),
             MakeError::ChangesNotTaken(problem) => write!(formatter, "{problem}"),
+            MakeError::CommentNotKept(problem) => write!(formatter, "{problem}"),
             MakeError::Io(cause) => write!(formatter, "A file could not be used: {cause}"),
         }
     }
@@ -251,6 +254,12 @@ impl From<NotListed> for MakeError {
 impl From<ArtError> for MakeError {
     fn from(problem: ArtError) -> Self {
         MakeError::Art(problem)
+    }
+}
+
+impl From<comments::NotKept> for MakeError {
+    fn from(problem: comments::NotKept) -> Self {
+        MakeError::CommentNotKept(problem)
     }
 }
 
@@ -630,6 +639,26 @@ impl Maker {
     /// were set aside.
     pub fn put_sounds_back(&self, plugin_name: &str) -> Result<bool, MakeError> {
         Ok(changes_brought_back::put_sounds_back(&self.existing_plugin(plugin_name)?)?)
+    }
+
+    /// The comments left on the plugin, oldest first.
+    pub fn comments(&self, plugin_name: &str) -> Result<Vec<Comment>, MakeError> {
+        Ok(comments::comments_of(&self.existing_plugin(plugin_name)?))
+    }
+
+    /// Keeps a comment the musician has just written on a spot of the plugin.
+    pub fn add_comment(&self, plugin_name: &str, written: comments::Written) -> Result<Comment, MakeError> {
+        Ok(comments::add(&self.existing_plugin(plugin_name)?, written)?)
+    }
+
+    /// Marks a comment as done, or as not done after all. Says whether there was such a comment.
+    pub fn mark_comment(&self, plugin_name: &str, id: &str, is_done: bool) -> Result<bool, MakeError> {
+        Ok(comments::mark(&self.existing_plugin(plugin_name)?, id, is_done)?)
+    }
+
+    /// Throws a comment away. Says whether there was such a comment.
+    pub fn delete_comment(&self, plugin_name: &str, id: &str) -> Result<bool, MakeError> {
+        Ok(comments::delete(&self.existing_plugin(plugin_name)?, id)?)
     }
 
     /// Whether sound files are set aside for the plugin, from the last time changes were taken.

@@ -454,6 +454,9 @@
     const knobsChosen = new Map();
     // The plugins whose sound files the demo pretends to have set aside when changes were taken from a copy.
     const soundsSetAside = new Set();
+    // The comments the demo keeps for each plugin. Dusty Tape starts with one somebody left on its first page.
+    const commentsKept = { "Dusty Tape": [{ id: "c1", by: "A Friend", at: 1795000000, text: "Could this knob go further? I want it to really wobble.", on: { page: "MAIN", x: 240, y: 180 }, about: "Wobble", done: false }] };
+    const commentsOf = (name) => commentsKept[name] || (commentsKept[name] = []);
     const screenOf = (pluginName) => demoScreenWith(DEMO_SCREENS[pluginName] || DEMO_SCREENS["Dusty Tape"], lookOf(pluginName));
     const arrangementOf = (pluginName) => demoArrangement(screenOf(pluginName), DEMO_PICTURES[pluginName] || [], lookOf(pluginName));
     const artworkOn = (pluginName, pageName) => demoPageLook(lookOf(pluginName), pageName).artwork.filter((layer) => !layer.hidden);
@@ -501,7 +504,7 @@
         const screen = withoutAScreenYet.has(name) ? NO_SCREEN_YET : screenOf(name);
         const summary = plugins.find((plugin) => plugin.name === name) || { name, maker: "Demo", kind: "effect" };
         const arranged = { arrangement: arrangementOf(name), look: lookOf(name) };
-        return { summary, screen, parameters: demoParameters(screen), versionsKept: 2, samples: samplesOf(name).slice(), pictures: DEMO_PICTURES[name] || [], builtAt: 1, soundsSetAside: soundsSetAside.has(name), ...arranged };
+        return { summary, screen, parameters: demoParameters(screen), versionsKept: 2, samples: samplesOf(name).slice(), pictures: DEMO_PICTURES[name] || [], builtAt: 1, soundsSetAside: soundsSetAside.has(name), comments: commentsOf(name).slice(), ...arranged };
       },
       begin_editing: () => {},
       keep_look: ({ name, look }) => {
@@ -609,6 +612,18 @@
         return { versionKept: 3, soundsWereSetAside: parts.includes("sounds") };
       },
       put_sounds_back: ({ name }) => soundsSetAside.delete(name),
+      add_comment: ({ name, comment }) => {
+        commentsOf(name).push({ ...comment, id: `c${Date.now()}`, at: Math.round(Date.now() / 1000), done: false });
+        return commentsOf(name).slice();
+      },
+      mark_comment: ({ name, id, done }) => {
+        commentsOf(name).forEach((comment) => { if (comment.id === id) comment.done = done; });
+        return commentsOf(name).slice();
+      },
+      delete_comment: ({ name, id }) => {
+        commentsKept[name] = commentsOf(name).filter((comment) => comment.id !== id);
+        return commentsOf(name).slice();
+      },
       // The demo keeps no guide's words until one has been made, and takes a moment to pretend the AI is writing.
       guide_state: ({ name }) => ({ built: true, written: guidesWritten.has(name) }),
       make_guide: ({ name, writeAgain }) => {

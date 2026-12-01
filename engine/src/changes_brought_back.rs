@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::arranged_screen::{arranged, problems_with};
+use crate::comments::{self, Comment};
 use crate::handover::Handover;
 use crate::history;
 use crate::kept_look::{self, NotKept};
@@ -56,10 +57,12 @@ pub enum Part {
     Sounds,
     Words,
     NameCard,
+    /// The comments left on the copy that the musician does not have yet.
+    Comments,
 }
 
 impl Part {
-    pub const ALL: [Part; 5] = [Part::HowItWorks, Part::Look, Part::Sounds, Part::Words, Part::NameCard];
+    pub const ALL: [Part; 6] = [Part::HowItWorks, Part::Look, Part::Sounds, Part::Words, Part::NameCard, Part::Comments];
 
     /// The word the part goes by between MP Forge's window and here.
     pub fn word(&self) -> &'static str {
@@ -69,6 +72,7 @@ impl Part {
             Part::Sounds => "sounds",
             Part::Words => "words",
             Part::NameCard => "name-card",
+            Part::Comments => "comments",
         }
     }
 
@@ -298,9 +302,20 @@ impl BroughtBack {
     }
 
     fn changed_in(&self, part: Part) -> Option<PartChanged> {
+        if part == Part::Comments {
+            return self.comments_they_added();
+        }
         let things: Vec<ThingChanged> = self.things_of(part).into_iter().filter(|thing| self.differs(thing)).filter_map(|thing| self.as_changed(thing, part)).collect();
         let goes_online_at = if things.iter().any(|changed| changed.thing == ONLINE_FILE) { self.where_their_copy_goes_online() } else { Vec::new() };
         (!things.is_empty()).then(|| PartChanged { part, changed_by: self.who_changed(part), things, goes_online_at })
+    }
+
+    /// Each comment of theirs the musician does not have yet, told by who wrote it and what it says.
+    fn comments_they_added(&self) -> Option<PartChanged> {
+        let as_told = |comment: Comment| if comment.by.is_empty() { comment.text } else { format!("{}: {}", comment.by, comment.text) };
+        let added = comments::new_among(&self.theirs.comments, &comments::comments_of(&self.mine));
+        let things: Vec<ThingChanged> = added.into_iter().map(|comment| ThingChanged { thing: as_told(comment), how: How::New, lines_added_and_gone: None }).collect();
+        (!things.is_empty()).then(|| PartChanged { part: Part::Comments, changed_by: ChangedBy::Them, things, goes_online_at: Vec::new() })
     }
 
     fn as_changed(&self, thing: &str, part: Part) -> Option<ThingChanged> {
@@ -382,6 +397,7 @@ impl BroughtBack {
         match part {
             Part::Sounds => self.take_their_sounds(),
             Part::NameCard => Ok(self.take_from_their_manifest(&SAID_ON_THE_NAME_CARD)?),
+            Part::Comments => Ok(comments::take_new_from(&self.mine, &self.theirs.comments)?),
             _ => Ok(self.take_their_files_of(part, settled)?),
         }
     }
@@ -880,6 +896,25 @@ mod tests {
         let review = back.review();
         assert!(review.is_a_sample_app);
         assert_eq!(things_by_part(&review), [(Part::HowItWorks, vec![("look.json", How::Changed)])]);
+    }
+
+    #[test]
+    fn comments_they_left_travel_in_the_file_and_are_added_to_the_musicians_own() {
+        let computers = TwoComputers::with_dusty_tape("back-comments");
+        let on_the_page = |text: &str, by: &str| comments::Written { by: by.into(), text: text.into(), on: comments::Spot::on_a_page("MAIN", 100, 50), about: String::new() };
+        comments::add(&computers.my_plugin(), on_the_page("Mine, from before", "Me")).unwrap();
+
+        let back = computers.sent_and_back_after(|theirs| {
+            comments::add(theirs, on_the_page("Make the echo longer", "A Friend")).unwrap();
+        });
+        let review = back.review();
+        back.take(&[Part::Comments], "a test").unwrap();
+
+        assert_eq!(comments::comments_of(&computers.their_plugin()).len(), 2, "mine went out with the plugin");
+        assert_eq!(things_by_part(&review), [(Part::Comments, vec![("A Friend: Make the echo longer", How::New)])]);
+        let texts: Vec<String> = comments::comments_of(&computers.my_plugin()).into_iter().map(|comment| comment.text).collect();
+        assert_eq!(texts, ["Mine, from before", "Make the echo longer"]);
+        assert!(!computers.my_plugin().join("comments.json").exists() && !computers.their_plugin().join("comments.json").exists());
     }
 
     #[test]

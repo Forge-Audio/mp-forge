@@ -35,6 +35,7 @@ use workbench_engine::library;
 use workbench_engine::link_program;
 use workbench_engine::look::{look_from, look_of};
 use workbench_engine::changes_brought_back::{Part, has_sounds_set_aside};
+use workbench_engine::comments::{self, Written};
 use workbench_engine::line_diff;
 use workbench_engine::lucky_find::{self, Find, Hunt};
 use workbench_engine::ollama;
@@ -129,6 +130,7 @@ pub fn open_plugin(name: String, workbench: State<Workbench>) -> Result<Value, S
         "builtAt": built_screen_file(&plugin_dir).map(|screen_file| when_written(&screen_file)),
         "streams": payloads::streams(&online::streams_of(&plugin_dir).unwrap_or_default()),
         "soundsSetAside": has_sounds_set_aside(&plugin_dir),
+        "comments": comments::comments_of(&plugin_dir).iter().map(comments::as_json).collect::<Vec<Value>>(),
     }))
 }
 
@@ -600,6 +602,38 @@ pub fn take_changes(name: String, from: PathBuf, parts: Vec<String>, workbench: 
     Ok(payloads::changes_taken(&taken))
 }
 
+fn comments_of(maker: &Maker, name: &str) -> Result<Value, String> {
+    Ok(maker.comments(name).map_err(explain)?.iter().map(comments::as_json).collect())
+}
+
+/// Keeps a comment the musician has just written on a spot of the plugin's screen, or of the drawing of the
+/// MPC Sample. `comment` says who it is `by`, its `text`, the spot it is `on` and what was under it, if anything.
+/// Answers with every comment the plugin now has.
+#[tauri::command]
+pub fn add_comment(name: String, comment: Value, workbench: State<Workbench>) -> Result<Value, String> {
+    let words_at = |field: &str| comment[field].as_str().unwrap_or_default().to_string();
+    let on = comments::spot_said_in(&comment["on"]).ok_or(NOT_A_SPOT)?;
+    let maker = workbench.maker()?;
+    maker.add_comment(&name, Written { by: words_at("by"), text: words_at("text"), on, about: words_at("about") }).map_err(explain)?;
+    comments_of(&maker, &name)
+}
+
+/// Marks a comment as done, or as not done after all. Answers with every comment the plugin has.
+#[tauri::command]
+pub fn mark_comment(name: String, id: String, done: bool, workbench: State<Workbench>) -> Result<Value, String> {
+    let maker = workbench.maker()?;
+    maker.mark_comment(&name, &id, done).map_err(explain)?;
+    comments_of(&maker, &name)
+}
+
+/// Throws a comment away, once the musician has said so. Answers with every comment the plugin has left.
+#[tauri::command]
+pub fn delete_comment(name: String, id: String, workbench: State<Workbench>) -> Result<Value, String> {
+    let maker = workbench.maker()?;
+    maker.delete_comment(&name, &id).map_err(explain)?;
+    comments_of(&maker, &name)
+}
+
 /// Puts the plugin's sound files back as they were before changes were last taken. Answers whether any
 /// were set aside.
 #[tauri::command]
@@ -881,6 +915,7 @@ enum ChosenAi {
 }
 
 const NOT_READ_AS_LINES: &str = "That is not a file of the copy that can be read line by line.";
+const NOT_A_SPOT: &str = "That is not a spot a comment can be left on.";
 const NO_SUCH_PART: &str = "That is not a part of a plugin that can be taken.";
 const LINES_SHOWN_AROUND_A_CHANGE: usize = 3;
 const CHATGPT_NOT_SIGNED_IN: &str = "Sign in with ChatGPT first: pick one of its models from the menu at the top.";

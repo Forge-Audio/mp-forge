@@ -22,6 +22,7 @@ use flate2::write::GzEncoder;
 use serde_json::{Value, json};
 
 use crate::art_shelf::is_art_file_name;
+use crate::comments::{self, COMMENTS_FILE, Comment};
 use crate::handover::{HANDOVER_FILE, Handover};
 use crate::maker::is_usable_name;
 use crate::origin::{ORIGIN_FILE, Origin};
@@ -39,9 +40,9 @@ pub(crate) const MANIFEST: &str = "plugin.json";
 /// came from: both have to stay with somebody else's work wherever it goes.
 const OTHER_FILES_AT_THE_TOP: [&str; 13] =
     ["ui.json", "README.md", "DESIGN.md", "pictures.json", "look.json", "guide.json", "online.json", SIX_KNOBS_FILE, ORIGIN_FILE, "LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"];
-/// What only a packed file carries: the note of which plugin it is a copy of. A plugin keeps that note out of
-/// sight, so it is no part of what a folder or a listing holds.
-const ONLY_IN_A_PACKED_FILE: [&str; 1] = [HANDOVER_FILE];
+/// What only a packed file carries: the note of which plugin it is a copy of, and the comments left on it. A
+/// plugin keeps both out of sight, so they are no part of what a folder or a listing holds.
+const ONLY_IN_A_PACKED_FILE: [&str; 2] = [HANDOVER_FILE, COMMENTS_FILE];
 /// The names a project's licence goes by, each of them carried.
 pub(crate) const LICENSE_FILES: [&str; 4] = ["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"];
 pub(crate) const CODE_FOLDER: &str = "src";
@@ -133,16 +134,25 @@ pub fn pack(plugin_dir: &Path, into: &Path) -> io::Result<()> {
 }
 
 /// Packs the plugin's project into one file to hand to somebody, with the note of which plugin it is a copy
-/// of and which file this is.
+/// of and which file this is, and with the comments left on it when there are any.
 pub fn pack_with_note(plugin_dir: &Path, into: &Path, handover: &Handover) -> io::Result<()> {
     let mut packed = packed_into(plugin_dir, into)?;
-    let note = handover.as_written();
-    let mut described = tar::Header::new_gnu();
-    described.set_size(note.len() as u64);
-    described.set_mode(0o644);
-    packed.append_data(&mut described, top_folder_of(plugin_dir).join(HANDOVER_FILE), note.as_bytes())?;
+    let comments = comments::comments_of(plugin_dir);
+    let kept_out_of_sight = [(HANDOVER_FILE, Some(handover.as_written())), (COMMENTS_FILE, (!comments.is_empty()).then(|| comments::as_written(&comments)))];
+    for (name, written) in kept_out_of_sight {
+        if let Some(written) = written {
+            append_written(&mut packed, &top_folder_of(plugin_dir).join(name), &written)?;
+        }
+    }
     packed.into_inner()?.finish()?;
     Ok(())
+}
+
+fn append_written(packed: &mut tar::Builder<GzEncoder<File>>, at: &Path, written: &str) -> io::Result<()> {
+    let mut described = tar::Header::new_gnu();
+    described.set_size(written.len() as u64);
+    described.set_mode(0o644);
+    packed.append_data(&mut described, at, written.as_bytes())
 }
 
 fn packed_into(plugin_dir: &Path, into: &Path) -> io::Result<tar::Builder<GzEncoder<File>>> {
@@ -174,6 +184,8 @@ pub struct LookedAt {
     pub name: String,
     /// The note it carried of which plugin it is a copy of, when it carried one.
     pub handover: Option<Handover>,
+    /// The comments it carried.
+    pub comments: Vec<Comment>,
 }
 
 impl LookedAt {
@@ -189,8 +201,8 @@ pub fn unpack_to_look_at(from: &Path) -> Result<LookedAt, NotTakenIn> {
     let mut arriving = Arriving::begin_at(apart)?;
     arriving.take_whatever_is_at(from)?;
     let name = arriving.write_manifest_afresh()?;
-    let handover = arriving.take_out_the_handover();
-    Ok(LookedAt { arriving, name, handover })
+    let (handover, comments) = (arriving.take_out_the_handover(), arriving.take_out_the_comments());
+    Ok(LookedAt { arriving, name, handover, comments })
 }
 
 /// Takes in somebody else's plugin from its source, packed as its makers keep it, and notes where it came from.
@@ -290,6 +302,20 @@ impl Arriving {
         Handover::written_in(&note?)
     }
 
+    /// The comments left on the project, taken from its top, where only a packed file carries them.
+    fn take_out_the_comments(&self) -> Vec<Comment> {
+        let at_the_top = self.folder.join(COMMENTS_FILE);
+        let written = fs::read_to_string(&at_the_top).unwrap_or_default();
+        let _ = fs::remove_file(at_the_top);
+        comments::written_in(&written)
+    }
+
+    /// The comments that came with a copy are kept with it, out of sight like the plugin's own.
+    fn keep_the_comments(&self) -> io::Result<()> {
+        let carried = self.take_out_the_comments();
+        if carried.is_empty() { Ok(()) } else { comments::keep(&self.folder, &carried) }
+    }
+
     /// A copy taken in is the same plugin as the one it was packed from, and remembers the file it came in.
     fn keep_the_handover(&self) -> io::Result<()> {
         match self.take_out_the_handover() {
@@ -310,6 +336,7 @@ impl Arriving {
     fn land_among(self, plugins_dir: &Path, named: Option<&str>) -> Result<String, NotTakenIn> {
         let own_name = self.write_manifest_afresh()?;
         self.keep_the_handover()?;
+        self.keep_the_comments()?;
         let name = named.unwrap_or(&own_name);
         if !is_usable_name(name) {
             return Err(NotTakenIn::UnusableName(name.to_string()));
