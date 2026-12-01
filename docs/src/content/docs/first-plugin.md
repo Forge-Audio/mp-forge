@@ -14,13 +14,17 @@ description: Describing a plugin, hearing it, changing it, going back a version 
 - It can play sound files you add, and it comes with a handful of presets. The first is always called
   Default: it is how the plugin sounds when it loads, and choosing it brings the plugin back to that.
 
+For the MPC Sample, MP Forge makes apps and Knob FX instead. Both are experimental:
+[Make things for the MPC Sample](./mpc-sample.md) has them.
+
 Some things are out of reach. A plugin cannot send notes to the MPC or control other plugins. It runs on a
 small computer inside the MPC, so nothing that needs heavy number work: no long convolution reverbs, no
 huge numbers of voices.
 
 ## Start a new plugin
 
-Press **+ New plugin** in the top bar.
+Press **+ New plugin** in the top bar. The form starts on **TOUCH-SCREEN MPCS**, which is what this page is
+about.
 
 1. **Its name.** Up to 32 characters. It is shown on the MPC.
 2. **Your name, shown as its maker.** Your name or brand. It cannot be changed later.
@@ -90,6 +94,10 @@ A plugin that did not pass its safety check is not played.
 
 Say what should change in the conversation and press **DO IT**. You can add a picture to show what you
 mean.
+
+To point at what you mean, press the speech-bubble button above the screen, then click a spot or drag over
+an area and type a comment. **ASK MP FORGE TO DO IT** on the comment hands it to the AI as a request about
+that spot. [Leave a comment on a plugin](./sharing-plugins.md#leave-a-comment-on-a-plugin) has more.
 
 ## Go back a version
 

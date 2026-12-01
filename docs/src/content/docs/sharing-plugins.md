@@ -21,6 +21,7 @@ What the file holds:
 - its pictures
 - the sound files you added to it
 - the words of its guide, if you made one
+- the comments left on it, each under the name of whoever wrote it
 
 What stays with you:
 
@@ -64,11 +65,14 @@ the menu at the top for the guide.
 2. Press **IMPORT A PLUGIN** under the message box.
 3. Choose **A PLUGIN FILE** for a `.mpforge` file, or **A PLUGIN'S FOLDER** for the folder of a plugin's
    project, such as one written by hand with Akai's MPC Plugin SDK. Then pick it.
-4. The plugin opens as a new plugin of yours, marked NOT CHECKED YET. Run its safety check to build it. After
-   that you can see its screen, play it, change it and send it.
+4. The plugin opens as a new plugin of yours, and its safety check runs straight away to build it. Once it
+   has passed you can see its screen, play it, change it and send it.
 
 If you already have a plugin of the same name, MP Forge asks you for another name. It never replaces a plugin
 you have.
+
+When the file is a copy of a plugin you already have, MP Forge asks what to do with it. See
+[When a copy comes back](#when-a-copy-comes-back).
 
 > **Only bring in plugins from people you trust.** A plugin is a program. Its safety check builds its code and
 > runs it on your computer. The check reads the code first and stops what it knows to be harmful, such as
@@ -77,14 +81,67 @@ you have.
 
 ## What MP Forge does to keep an import safe
 
-- **Nothing runs when a plugin is brought in.** Its files are only copied. The code is first built when you
-  run the safety check, and the check reads it before building it.
+- **The safety check runs as soon as a plugin is brought in.** It reads the code before it builds it, and
+  nothing of the plugin runs before that. The sheet you import from says so before you pick a file.
 - **Only a plugin's own files come in.** Code, the screen's files, drawings, artwork and sound files, each
   from its own place and each up to a size limit. Anything else in the file or the folder is left out.
 - **The plugin's settings file is written afresh**, so it cannot point MP Forge's build tools at anything
   outside the plugin.
 - **A finished plugin cannot be brought in.** The folder that goes on an MPC holds no code, so MP Forge
   could not check it. Ask its maker for the project.
+
+## When a copy comes back
+
+You hand a plugin to somebody, they change it and hand it back. MP Forge knows the file is a copy of a plugin
+you have, and asks:
+
+- **REVIEW THE CHANGES** sets their copy beside yours and shows what differs.
+- **BRING IN AS A NEW PLUGIN** keeps it apart, as a plugin of its own.
+
+The review tells the changes part by part, and you tick the parts you want:
+
+| Part | What is in it |
+| --- | --- |
+| **HOW IT WORKS** | The code, the controls and pages, the drawn pictures, the six knobs, and whether it goes online. |
+| **THE LOOK YOU ARRANGED** | Where things sit, the colours and the artwork. |
+| **SOUND FILES** | A sound file is added or replaced, never taken away. |
+| **WORDS** | The README and the guide. |
+| **NAME CARD** | Version, category, description, author, address and licence. |
+| **COMMENTS** | Comments they left. Taking them adds theirs to yours. |
+
+An app for the MPC Sample has **THE APP**, **SOUND FILES**, **WORDS** and **COMMENTS**.
+
+- Each part says who changed it: only them, only you, or both. A part only they changed starts ticked.
+- Each thing in a part is told as new, gone or changed. For a file of code, **SEE THE LINES** shows the
+  changed lines.
+- Press **TAKE THESE**. MP Forge keeps a version first, takes what you ticked, then runs the safety check.
+  **GO BACK** in the versions undoes it.
+- Sound files that were replaced are set aside. **Put sound files back** in the **⋯** menu brings them back.
+- A mix that does not fit, such as their controls on a look with no room for them, is refused in words and
+  nothing is changed.
+
+MP Forge tells who changed what from the file you sent. A file made before version 0.1.15 is still known as
+a copy, without who changed what.
+
+## Leave a comment on a plugin
+
+A comment is a note pinned to a spot on a plugin's screen, or on the drawing of the MPC Sample for an app.
+Comments travel in the exported file, so they are a way to tell somebody what you would change.
+
+1. Press the speech-bubble button above the screen.
+2. Click a spot, or drag over an area, as with a screenshot tool.
+3. Type your comment and press **KEEP IT**.
+
+Each comment is a numbered pin on the page it belongs to. An area keeps an outline. Point at a pin to read
+the comment, who wrote it and what it is about. From there:
+
+- **DONE** dims it, and **NOT DONE** brings it back.
+- **DELETE** removes it.
+- **ASK MP FORGE TO DO IT** hands it to the AI as a request about that spot or area. This uses your AI credit
+  like any request.
+
+Your comments go under your maker name, which is public to whoever gets the file. The AI does not see
+comments unless you hand one to it.
 
 ## Two things to know
 

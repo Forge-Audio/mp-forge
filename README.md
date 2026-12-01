@@ -69,7 +69,8 @@ tools to install.
 - **Instruments and effects.** Each has a touch screen of pages with knobs, faders and switches, artwork,
   presets, and controls mapped to the MPC's sixteen hardware knobs. A plugin can play sound files you add.
 - **The AI you choose.** Claude, ChatGPT, OpenAI, Google, xAI, Mistral, DeepSeek or OpenRouter through your
-  own account, or models that run on your own computer through Ollama, with no account at all.
+  own account, or models that run on your own computer through Ollama, with no account at all. Any of them
+  can look things up on the web while it works.
 - **Twelve safety checks.** MP Forge reads the plugin's code, builds it with Akai's tools and plays it through
   Akai's simulator. A plugin that does not pass cannot be sent.
 - **See it and hear it first.** The plugin's screen is shown as it will look on the MPC. The real plugin plays
@@ -79,7 +80,10 @@ tools to install.
 - **Starting points.** I'M FEELING LUCKY builds a surprise. REMIX A PLUGIN starts from a plugin in the Open
   MPC catalog. The plugin architect asks you a few questions first.
 - **Share what you make.** Export a plugin's project as one file and hand it to another musician, who brings
-  it into their own MP Forge and carries on from there.
+  it into their own MP Forge and carries on from there. Pin comments to a spot on its screen for them to read,
+  and when a copy comes back changed, take the parts you want.
+- **For the MPC Sample too.** Experimental: apps that take over the whole device, and effects played with its
+  three knobs as Knob FX. [Make things for the MPC Sample][mpc-sample] has both.
 - **Sent the careful way.** A plugin goes onto a USB drive or SD card in the MPC, never onto its built-in
   storage, so pulling the drive out always takes the plugin away again.
 
@@ -158,6 +162,7 @@ Akai Professional or inMusic Brands. MPC and Akai are trademarks of their owners
 
 [get-started]: https://forge-audio.github.io/mp-forge/getting-started/
 [what-you-need]: https://forge-audio.github.io/mp-forge/what-you-need/
+[mpc-sample]: https://forge-audio.github.io/mp-forge/mpc-sample/
 [safety-checks]: https://forge-audio.github.io/mp-forge/safety-checks/
 [status]: https://forge-audio.github.io/mp-forge/status/
 [building-from-source]: https://forge-audio.github.io/mp-forge/building-from-source/
