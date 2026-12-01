@@ -194,6 +194,7 @@ fn open_window() -> ExitCode {
             accounts::keep_key,
             accounts::forget_key,
             accounts::mpc_password_is_kept,
+            accounts::web_search_account,
             accounts::models_offered,
             accounts::sign_in_with_browser,
             accounts::stop_signing_in,

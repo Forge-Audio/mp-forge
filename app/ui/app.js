@@ -61,6 +61,7 @@
   const SCOUT_IS_LOOKING = "Looking for something new and interesting…";
   const LUCKY_NEEDS_A_MAKER = "Say who the maker is first. It is shown on the MPC and cannot be changed later.";
   const LUCKY_WITHOUT_THE_WEB = "Web lookups are off for this model, so the find comes from what it already knows. Switch them on in the model menu for fresh finds.";
+  const LUCKY_FROM_WHAT_IT_KNOWS = "This model cannot look things up for a find, so the find comes from what it already knows.";
   const LONGEST_PLUGIN_NAME = 32;
   const FINISHED_WITHOUT_WORDS = "Done.";
   const ARCHITECT_IS_THINKING = "The architect is thinking of questions…";
@@ -1330,7 +1331,8 @@
   // --- I'm feeling lucky, and remixing ------------------------------------------------------------
 
   function rollNote(roll) {
-    const withoutTheWeb = aiMenu.looksThingsUp() ? "" : ` ${LUCKY_WITHOUT_THE_WEB}`;
+    const whyNotFresh = aiMenu.hasLookupsOfItsOwn() ? LUCKY_WITHOUT_THE_WEB : LUCKY_FROM_WHAT_IT_KNOWS;
+    const withoutTheWeb = aiMenu.looksThingsUp() ? "" : ` ${whyNotFresh}`;
     return { kind: "note", text: `The dice rolled **${roll.number}: ${roll.theme}**. It will be an ${roll.kind}.${withoutTheWeb}` };
   }
 
@@ -2345,7 +2347,7 @@
     return {
       sheet: page.appSheet, modeDark: part("mode-dark"), modeLight: part("mode-light"), startsNew: part("starts-new"), startsLast: part("starts-last"),
       versionsKept: part("versions-kept"), compactAt: part("compact-at"), motion: part("motion"), letters: part("letters"), onlinePlugins: part("online-plugins"), thisCopy: part("this-copy"),
-      mpcAddress: part("mpc-address"), mpcDrive: part("mpc-drive"), mpcPasswordState: part("mpc-password-state"), mpcPassword: part("mpc-password"),
+      mpcAddress: part("mpc-address"), mpcDrive: part("mpc-drive"), mpcPasswordState: part("mpc-password-state"), mpcPassword: part("mpc-password"), webSearchAbout: part("web-search-about"), webSearchState: part("web-search-state"), webSearchKey: part("web-search-key"),
       accounts: part("ai-accounts"),
     };
   }

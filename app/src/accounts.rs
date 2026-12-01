@@ -1,6 +1,7 @@
 //! The musician's accounts with AI services, and their MPC's password: which are set up, setting one up,
 //! and taking one away. The screen is told whether a key is kept, never what it is.
 
+use std::env;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::{Value, json};
@@ -11,6 +12,8 @@ use workbench_engine::claude_code::{self, Standing};
 use workbench_engine::codex::{self, SignIn};
 use workbench_engine::process::command_for;
 use workbench_engine::providers::{OfferedModel, Provider, every_provider, provider_called};
+use workbench_engine::web_search;
+use workbench_engine::web_tools::WebAccess;
 
 use crate::chatgpt;
 use crate::commands::OPENS_PAGES;
@@ -18,6 +21,9 @@ use crate::key_store;
 
 /// The name the MPC's password is kept under.
 pub const MPC_ACCOUNT: &str = "mpc";
+
+/// The word the key for the web search service is kept under.
+pub const WEB_SEARCH_ACCOUNT: &str = "web-search";
 
 /// The word the screen knows the ChatGPT sign-in by. It is reached through the musician's own Codex, with no key.
 pub const CODEX_ACCOUNT: &str = "codex";
@@ -163,6 +169,25 @@ pub fn mpc_password_is_kept() -> bool {
     key_store::holds(MPC_ACCOUNT)
 }
 
+/// Whether the musician has a key for the web search service, and what the service is called and where a
+/// key is made, for the screen to say. The key itself is never shown.
+#[tauri::command]
+pub fn web_search_account() -> Value {
+    let has_key = key_store::holds(WEB_SEARCH_ACCOUNT) || web_search_key_in_environment().is_some();
+    json!({ "word": WEB_SEARCH_ACCOUNT, "name": web_search::SERVICE_NAME, "hasKey": has_key, "keysAreMadeAt": web_search::KEYS_ARE_MADE_AT })
+}
+
+/// What a model with no web lookups of its own is given when the musician switched lookups on for it:
+/// pages to read and searches, made with the musician's key when there is one. The key the musician gave
+/// MP Forge wins over one set in the environment.
+pub fn own_web_access() -> WebAccess {
+    WebAccess { search_key: key_store::kept(WEB_SEARCH_ACCOUNT).or_else(web_search_key_in_environment) }
+}
+
+fn web_search_key_in_environment() -> Option<String> {
+    env::var(web_search::KEY_VARIABLE).ok().filter(|key| !key.trim().is_empty())
+}
+
 /// The models a service offers today, asked of the service itself. Takes a moment, so it runs off the main thread.
 #[tauri::command(async)]
 pub fn models_offered(provider: String) -> Result<Vec<Value>, String> {
@@ -222,7 +247,7 @@ pub fn has_key_for(provider: &Provider) -> bool {
 /// Secrets are only ever kept under the names the workbench itself uses.
 fn known_account(account: &str) -> Result<&'static str, String> {
     let with_a_key = every_provider().filter(|provider| provider.needs_a_key()).map(|provider| provider.word);
-    let known = with_a_key.chain([MPC_ACCOUNT]).find(|known| *known == account);
+    let known = with_a_key.chain([MPC_ACCOUNT, WEB_SEARCH_ACCOUNT]).find(|known| *known == account);
     known.ok_or_else(|| format!("`{account}` is not something MP Forge keeps a key for."))
 }
 
@@ -234,6 +259,7 @@ mod tests {
     fn a_key_is_only_kept_under_a_name_the_workbench_uses() {
         assert_eq!(known_account("openrouter"), Ok("openrouter"));
         assert_eq!(known_account(MPC_ACCOUNT), Ok(MPC_ACCOUNT));
+        assert_eq!(known_account(WEB_SEARCH_ACCOUNT), Ok(WEB_SEARCH_ACCOUNT));
         assert!(known_account("somebody-elses-service").is_err());
         assert!(known_account("ollama").is_err(), "models on this computer have no key to keep");
     }

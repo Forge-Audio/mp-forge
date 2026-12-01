@@ -573,6 +573,7 @@
       stop_signing_in: () => {},
       open_chatgpt_usage: () => {},
       mpc_password_is_kept: () => demoKeys.has("mpc"),
+      web_search_account: () => ({ word: "web-search", name: "Tavily", hasKey: demoKeys.has("web-search"), keysAreMadeAt: "app.tavily.com" }),
       models_offered: ({ provider }) => {
         if (!DEMO_MODELS[provider]) throw "The demo has no list for this service.";
         return DEMO_MODELS[provider];

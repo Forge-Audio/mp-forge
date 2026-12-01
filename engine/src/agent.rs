@@ -458,6 +458,8 @@ pub mod test_support {
         refusals: VecDeque<ModelError>,
         turns: VecDeque<ModelTurn>,
         pub histories_seen: Vec<Vec<Entry>>,
+        /// The names of the tools it was offered, each time it was asked.
+        pub tools_seen: Vec<Vec<&'static str>>,
     }
 
     impl ScriptedModel {
@@ -475,6 +477,7 @@ pub mod test_support {
     impl Model for ScriptedModel {
         fn next_turn(&mut self, brief: &Brief) -> Result<ModelTurn, ModelError> {
             self.histories_seen.push(brief.history.to_vec());
+            self.tools_seen.push(brief.tools.iter().map(|tool| tool.name).collect());
             if let Some(refusal) = self.refusals.pop_front() {
                 return Err(refusal);
             }

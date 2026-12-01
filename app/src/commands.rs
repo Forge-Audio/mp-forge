@@ -51,13 +51,14 @@ use workbench_engine::project_file::{NotTakenIn, PROJECT_FILE_ENDING};
 use workbench_engine::readiness;
 use workbench_engine::maker::{Connection, Delivery, EffectOnACard, Listed, MakeError, Maker, PluginRequest, PutOnACard, Sending, SentToTheSample};
 use workbench_engine::providers::{ANTHROPIC, Provider};
+use workbench_engine::web_tools::WebAccess;
 use workbench_engine::samples::SampleShelf;
 use workbench_engine::sdk::{PluginIdentity, PluginKind, Sdk, built_screen_file, built_skin_image};
 use workbench_engine::stop_signal::StopSignal;
 
 use workbench_engine::ai_settings::AiSettings;
 
-use crate::accounts::{CODEX_ACCOUNT, MPC_ACCOUNT, has_key_for, key_for, service_called};
+use crate::accounts::{self, CODEX_ACCOUNT, MPC_ACCOUNT, has_key_for, key_for, service_called};
 use crate::chatgpt;
 use crate::key_store;
 use crate::picked_card::PickedCard;
@@ -960,6 +961,21 @@ struct AiForAJob {
 }
 
 impl AiForAJob {
+    /// MP Forge's own web tools, for a model that has no web lookups of its own and that the musician
+    /// switched lookups on for. Claude and Codex look things up themselves, and so does a service that sells
+    /// lookups, so none of those is given these.
+    fn own_web_access(&self) -> Option<WebAccess> {
+        self.looks_things_up_with_mp_forge().then(accounts::own_web_access)
+    }
+
+    fn looks_things_up_with_mp_forge(&self) -> bool {
+        match &self.ai {
+            ChosenAi::Chat { provider, model } => model.looks_things_up && !provider.sells_web_lookups(),
+            ChosenAi::ChatGptPlan(model) => model.looks_things_up,
+            ChosenAi::ClaudeCode(_) | ChosenAi::ClaudeDirect(_) | ChosenAi::Codex(_) => false,
+        }
+    }
+
     /// How much room the conversation has, for a model on this computer. It is asked for when the work
     /// starts, because it follows from this computer's settings and memory, which no list of models says.
     fn room_on_this_computer(&self) -> Option<u64> {
@@ -1006,7 +1022,8 @@ fn run_in_background(
         let outcome = with_all_a_build_needs(&sdk, &news).and_then(|()| {
             let room = ai.room_on_this_computer();
             tell_of_little_room(room, &news);
-            run_job(&maker.compacting_at(ollama::tidied_at(room, ai.compact_at)), Box::new(job), ai.ai, &news)
+            let maker = maker.compacting_at(ollama::tidied_at(room, ai.compact_at)).looking_things_up_with(ai.own_web_access());
+            run_job(&maker, Box::new(job), ai.ai, &news)
         });
         let message = match outcome {
             Ok(delivery) => payloads::finished(&news.plugin_name, &delivery),
@@ -1072,6 +1089,31 @@ fn explain(error: MakeError) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use workbench_engine::providers::provider_called;
+
+    fn job_for(ai: ChosenAi) -> AiForAJob {
+        AiForAJob { ai, compact_at: None }
+    }
+
+    fn model_with_lookups(switched_on: bool) -> ChosenModel {
+        ChosenModel { id: "lab/builder-9".to_string(), sees_pictures: false, effort: None, looks_things_up: switched_on }
+    }
+
+    fn through(service: &str, lookups_are_on: bool) -> AiForAJob {
+        job_for(ChosenAi::Chat { provider: provider_called(service).unwrap(), model: model_with_lookups(lookups_are_on) })
+    }
+
+    #[test]
+    fn mp_forge_looks_things_up_only_for_a_model_with_no_lookups_of_its_own_and_only_when_switched_on() {
+        assert!(through("openai", true).looks_things_up_with_mp_forge() && through("ollama", true).looks_things_up_with_mp_forge());
+        assert!(job_for(ChosenAi::ChatGptPlan(model_with_lookups(true))).looks_things_up_with_mp_forge());
+        assert!(!through("openai", false).looks_things_up_with_mp_forge() && !job_for(ChosenAi::ChatGptPlan(model_with_lookups(false))).looks_things_up_with_mp_forge());
+        assert!(!through("openrouter", true).looks_things_up_with_mp_forge(), "OpenRouter does its own lookups");
+        assert!(!job_for(ChosenAi::ClaudeCode(AiSettings::default().with_web_access(true))).looks_things_up_with_mp_forge());
+        assert!(!job_for(ChosenAi::ClaudeDirect(AiSettings::default().with_web_access(true))).looks_things_up_with_mp_forge());
+    }
+
     /// These tests are built in a checkout, where git is at hand, so the note is always there to read.
     #[test]
     fn a_copy_built_in_a_checkout_knows_the_commit_it_was_built_from_and_its_day() {

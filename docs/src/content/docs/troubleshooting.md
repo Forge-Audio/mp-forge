@@ -63,6 +63,21 @@ In Ollama's settings, give models a context length of 64000 or more.
 The **ChatGPT (Codex sign-in)** connection uses Codex, OpenAI's own tool. Install it, run `codex login` in
 a terminal, sign in in the browser window it opens, then press **CHECK AGAIN**.
 
+### The AI says it has no searches left
+
+This is about models whose web lookups MP Forge does itself: every model except Claude, the ChatGPT (Codex
+sign-in) choice and OpenRouter's. MP Forge searches for them through Tavily, which gives a few searches
+with no key. When those run out, the AI is told and carries on without searching. It can still read a web
+page whose address it knows.
+
+For more searches, make a key at [Tavily](https://app.tavily.com) and add it in **Settings**, under **Web
+search**. If the AI says Tavily did not take your key, remove the key there and add it again.
+
+### The AI says a web page could not be read
+
+MP Forge reads only pages of words on the open web. It does not read a page that needs a sign-in, a file
+that is not text, or anything on your computer, your home network or your MPC.
+
 ### Claude does not answer through Claude Code
 
 Claude Code has to be installed, up to date and signed in. MP Forge asks it each time you open the model

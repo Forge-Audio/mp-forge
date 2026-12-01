@@ -66,7 +66,19 @@
     ],
     note: "This service charges for each lookup, about a cent, on top of what the model costs.",
   };
-  const EVERY_SETTING = [EFFORT, CONNECTION, WEB_LOOKUPS, PAID_WEB_LOOKUPS];
+  // Lookups MP Forge does itself, for a model whose service has none. They are a setting of their own that
+  // starts off, because it is then MP Forge on this computer that goes to the pages the model asks for.
+  const OWN_WEB_LOOKUPS = {
+    key: "ownWeb",
+    title: "Web lookups",
+    worksWith: [],
+    choices: [
+      { value: "off", label: "Off" },
+      { value: "on", label: "On" },
+    ],
+    note: "MP Forge reads web pages and searches for this model itself. A Tavily key in Settings gives more searches.",
+  };
+  const EVERY_SETTING = [EFFORT, CONNECTION, WEB_LOOKUPS, PAID_WEB_LOOKUPS, OWN_WEB_LOOKUPS];
   const WEB_CLOSED = "off";
   const UNCHOSEN = "default";
   const DIRECT_CONNECTION = "api";
@@ -223,13 +235,14 @@
     return Boolean(service && service.sellsWebLookups);
   }
 
-  // The web lookups setting the picked model goes by.
+  // The web lookups setting the picked model goes by: its service's own, paid for or not, or MP Forge's.
   function webLookups() {
-    return pickedModelIsSoldLookups() ? PAID_WEB_LOOKUPS : WEB_LOOKUPS;
+    if (pickedModelIsSoldLookups()) return PAID_WEB_LOOKUPS;
+    return WEB_LOOKUPS.worksWith.includes(pickedModel.provider) ? WEB_LOOKUPS : OWN_WEB_LOOKUPS;
   }
 
   function appliesToPickedModel(setting) {
-    if (setting === PAID_WEB_LOOKUPS) return pickedModelIsSoldLookups();
+    if (setting === PAID_WEB_LOOKUPS || setting === OWN_WEB_LOOKUPS) return webLookups() === setting;
     if (setting === EFFORT && effortsOfPickedModel().length > 0) return true;
     return setting.worksWith.includes(pickedModel.provider);
   }
@@ -565,8 +578,14 @@
     askHowClaudeCodeStands();
   }
 
+  // Whether the picked model's own service looks things up for it. MP Forge's own lookups are tools, which
+  // only the work on a plugin is given, so a single answer such as a lucky find never has them.
+  function hasLookupsOfItsOwn() {
+    return webLookups() !== OWN_WEB_LOOKUPS;
+  }
+
   function looksThingsUp() {
-    return webLookupsInForce() !== WEB_CLOSED;
+    return hasLookupsOfItsOwn() && webLookupsInForce() !== WEB_CLOSED;
   }
 
   // What the workbench is told when a plugin is started or changed.
@@ -588,7 +607,7 @@
   }
 
   window.aiMenu = {
-    start, chosen, contextWindow, usesChatGptPlan, looksThingsUp, showModelOf, pluginWasRenamed, pluginWasDeleted,
+    start, chosen, contextWindow, usesChatGptPlan, looksThingsUp, hasLookupsOfItsOwn, showModelOf, pluginWasRenamed, pluginWasDeleted,
     onPicked: (listener) => pickListeners.push(listener),
   };
 })();

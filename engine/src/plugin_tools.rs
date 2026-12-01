@@ -35,6 +35,7 @@ use crate::picture_review::{HOW_TO_READ_THE_PAGES, HOW_TO_READ_THE_PICTURES, Pic
 use crate::screen_layout::Area;
 use crate::sdk::Sdk;
 use crate::styling;
+use crate::web_tools;
 use crate::workspace::{PluginWorkspace, ReferenceLibrary};
 
 const STYLE_SCREEN: &str = "style_screen";
@@ -166,7 +167,7 @@ pub fn describe_step(tool_name: &str, input: &Value) -> String {
         LOOK_AT_SCREEN => how_it_looks(input),
         LIST_FONTS => "looking at the fonts on this computer".to_string(),
         CHECK_PLUGIN => "running the safety check (this builds and tests the plugin)".to_string(),
-        other => other.to_string(),
+        other => web_tools::step_described(other, input).unwrap_or_else(|| other.to_string()),
     }
 }
 

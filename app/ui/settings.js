@@ -26,6 +26,8 @@
 
   let parts;
   let mpcHasPassword = false;
+  // What is known of the musician's account with the web search service. The key itself never comes here.
+  let webSearch = { word: "web-search", name: "Tavily", hasKey: false, keysAreMadeAt: "app.tavily.com" };
 
   // --- A setting picked from a few choices -------------------------------------------------------
 
@@ -124,6 +126,45 @@
     await readMpcPassword();
   }
 
+  // --- The key for searching the web -------------------------------------------------------------
+
+  function aboutWebSearch(account) {
+    return `For models with no web lookups of their own, MP Forge searches the web through ${account.name}. A few searches work with no key. Add a ${account.name} key of your own for more.`;
+  }
+
+  function aboutTheSearchKey(account) {
+    return `Make a key at ${account.keysAreMadeAt} and paste it here. Every search is then counted against your own ${account.name} account. The key is kept in this computer's ${thisComputer.secretStore}, and the AI is never shown it.`;
+  }
+
+  function drawWebSearch() {
+    parts.webSearchAbout.textContent = aboutWebSearch(webSearch);
+    parts.webSearchState.textContent = webSearch.hasKey ? `${webSearch.name} key kept` : `No ${webSearch.name} key`;
+    parts.webSearchKey.textContent = webSearch.hasKey ? "REMOVE KEY" : `ADD ${webSearch.name.toUpperCase()} KEY`;
+  }
+
+  async function readWebSearch() {
+    webSearch = await ask("web_search_account").catch(() => webSearch);
+    drawWebSearch();
+  }
+
+  async function addSearchKey(problem) {
+    const details = { title: `YOUR ${webSearch.name.toUpperCase()} KEY`, confirmWords: "KEEP IT", placeholder: "Paste the key here", words: aboutTheSearchKey(webSearch), problem };
+    const key = await askForSecret(parts.sheet, details);
+    if (!key) return;
+    try {
+      await ask("keep_key", { account: webSearch.word, key });
+    } catch (refusal) {
+      return addSearchKey(String(refusal));
+    }
+    await readWebSearch();
+  }
+
+  async function changeSearchKey() {
+    if (!webSearch.hasKey) return addSearchKey();
+    await ask("forget_key", { account: webSearch.word }).catch(() => {});
+    await readWebSearch();
+  }
+
   // --- AI accounts -----------------------------------------------------------------------------
 
   // A service that is signed in to through its own tool has no key here. Signing out is done in that tool.
@@ -210,6 +251,8 @@
     parts.mpcAddress.addEventListener("change", () => remember("mpcAddress", parts.mpcAddress.value.trim()));
     parts.mpcDrive.addEventListener("change", () => remember("mpcDrive", parts.mpcDrive.value.trim()));
     parts.mpcPassword.addEventListener("click", changeMpcPassword);
+    parts.webSearchKey.addEventListener("click", changeSearchKey);
+    readWebSearch();
     aiAccounts.onChange(drawAccounts);
     drawAccounts();
     readMpcPassword();

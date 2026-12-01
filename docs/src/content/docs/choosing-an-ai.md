@@ -65,6 +65,24 @@ Which of these the menu shows depends on the model you picked.
 - **Web lookups** lets the model look things up online while it works. Through OpenRouter each lookup is
   charged, about a cent, on top of what the model costs, so there it starts switched off.
 
+### Web lookups for models that have none of their own
+
+Claude, the ChatGPT sign-in through Codex, and OpenRouter look things up for their models themselves. For
+every other model, MP Forge can do it: switch **Web lookups** on in the menu and the model can ask MP Forge
+to read a web page or to search the web. It starts switched off.
+
+- **Reading a page needs no key.** MP Forge fetches the page on your own internet line and hands the model
+  the words on it. The conversation shows the address of every page it reads.
+- **Searching goes through [Tavily](https://app.tavily.com).** A few searches work with no key and no
+  account. The words searched for go to Tavily, and the conversation shows them.
+- **A Tavily key of your own gives more searches.** Make a key at Tavily and add it in **Settings**, under
+  **Web search**. Every search is then counted against your own Tavily account. When the searches without a
+  key run out, the model is told, and it can still read a page whose address it knows.
+
+MP Forge only reads, and only from the open web. It never reads from your computer, your home network or
+your MPC, it sends no sign-in or key to any page, and one request is given a limited number of pages and
+searches.
+
 ## Where your keys are kept
 
 A key is kept in your computer's own store for secrets: the keychain on a Mac, the Credential Manager on

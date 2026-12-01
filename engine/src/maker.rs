@@ -20,6 +20,7 @@ use crate::attachments::{AttachmentError, AttachmentShelf};
 use crate::boot_menu::MadeForTheCard;
 use crate::claude_code::{ClaudeCode, ToolServer};
 use crate::codex::{Codex, CodexChoices};
+use crate::web_tools::{WebAccess, WithTheWeb};
 use crate::conversation;
 use crate::delivery::{self, DeliveryError, Mpc};
 use crate::card_plugin::{self, NotPutOnTheCard, OnTheCard};
@@ -291,11 +292,13 @@ pub struct Maker {
     stop: StopSignal,
     /// Passed on to the tool server an agent program starts, so its safety check judges as this one does.
     online_is_switched_on: bool,
+    /// The web tools of MP Forge's own, for a model the workbench talks to directly that has none.
+    web: Option<WebAccess>,
 }
 
 impl Maker {
     pub fn new(sdk: Sdk, plugins_dir: impl Into<PathBuf>) -> Self {
-        Self { gate: Gate::new(sdk.clone()), sdk, plugins_dir: plugins_dir.into(), repair_rounds: DEFAULT_REPAIR_ROUNDS, compact_at: None, stop: StopSignal::default(), online_is_switched_on: false }
+        Self { gate: Gate::new(sdk.clone()), sdk, plugins_dir: plugins_dir.into(), repair_rounds: DEFAULT_REPAIR_ROUNDS, compact_at: None, stop: StopSignal::default(), online_is_switched_on: false, web: None }
     }
 
     /// Lets plugins bring sound in from the internet through MP Forge's stream helper, which is experimental.
@@ -315,6 +318,13 @@ impl Maker {
 
     pub fn with_repair_rounds(mut self, repair_rounds: usize) -> Self {
         self.repair_rounds = repair_rounds;
+        self
+    }
+
+    /// Hands a model the workbench talks to directly MP Forge's own web tools beside the ones for its plugin.
+    /// An agent program, such as Claude Code, has web tools of its own and is never given these.
+    pub fn looking_things_up_with(mut self, web: Option<WebAccess>) -> Self {
+        self.web = web;
         self
     }
 
@@ -740,7 +750,7 @@ impl Maker {
         let instructions = if sample_app::is_one(&plugin_dir) { instructions::for_making_sample_apps() } else { instructions::for_making_plugins() };
         match connection {
             Connection::Model(model) => {
-                let mut tools = self.tools_for(&plugin_dir)?;
+                let mut tools = self.tools_with_the_web_for(&plugin_dir)?;
                 let mut agent = Agent::new(model, tools.as_mut(), &instructions).compacting_at(self.compact_at).stopped_by(self.stop.clone()).watched_by(observer);
                 self.deliver(plugin_dir, &mut agent, first_message)
             }
@@ -756,6 +766,14 @@ impl Maker {
                 self.deliver(plugin_dir, &mut codex, first_message)
             }
         }
+    }
+
+    fn tools_with_the_web_for(&self, plugin_dir: &Path) -> io::Result<Box<dyn Toolbox + '_>> {
+        let its_own = self.tools_for(plugin_dir)?;
+        Ok(match &self.web {
+            Some(web) => Box::new(WithTheWeb::beside(its_own, web.clone())),
+            None => its_own,
+        })
     }
 
     /// The tools the AI is given depend on what it is making: a plugin, or an app for the MPC Sample.
@@ -958,6 +976,7 @@ mod tests {
     }
     use crate::agent::Entry;
     use crate::agent::test_support::{ScriptedModel, calls, says};
+    use crate::web_tools::{READ_WEB_PAGE, SEARCH_THE_WEB};
     use crate::samples::test_support::wav_of;
     use crate::look::ItemKind;
     use crate::look::test_support::{look_of_main_page, moved};
@@ -1010,6 +1029,21 @@ mod tests {
         assert!(delivery.is_ready(), "{}", delivery.report);
         assert_eq!(delivery.closing_words, "Here is your tone control.");
         assert!(delivery.plugin_dir.join("build").is_dir());
+    }
+
+    #[test]
+    fn a_model_is_handed_the_web_tools_beside_its_own_only_when_the_musician_allowed_them() {
+        let plugins = TemporaryFolder::create("maker-web-tools");
+        let (mut kept_offline, mut let_online) = (ScriptedModel::playing([says("Done.")]), ScriptedModel::playing([says("Done.")]));
+        let with_no_search_key = WebAccess::default();
+
+        Maker::new(akai_sdk(), &plugins.0).make(&request_for("Kept Offline"), Connection::Model(&mut kept_offline), |_| {}).unwrap();
+        Maker::new(akai_sdk(), &plugins.0).looking_things_up_with(Some(with_no_search_key)).make(&request_for("Let Online"), Connection::Model(&mut let_online), |_| {}).unwrap();
+
+        let (offline, online) = (&kept_offline.tools_seen[0], &let_online.tools_seen[0]);
+        assert!(!offline.contains(&READ_WEB_PAGE) && !offline.contains(&SEARCH_THE_WEB));
+        assert!(online.contains(&READ_WEB_PAGE) && online.contains(&SEARCH_THE_WEB));
+        assert_eq!(online.len(), offline.len() + 2, "its own tools are all still there");
     }
 
     #[test]
