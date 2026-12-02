@@ -12,7 +12,7 @@ MP Forge looks for what it needs every time it opens. Python and Akai's build to
 they are missing, so there is nothing to install before you start. You can see the list at any time under
 **Settings → What MP Forge needs on this computer**.
 
-![The settings list of what MP Forge needs: Python 3, Akai's build tools and SSH marked OK, and Claude Code marked NOT FOUND, with the button CHECK AGAIN.](../../assets/screenshots/settings-what-mp-forge-needs.png)
+![The settings list of what MP Forge needs: Python 3, Akai's build tools and SSH, each marked OK, with the button CHECK AGAIN.](../../assets/screenshots/settings-what-mp-forge-needs.png)
 
 ### To build and check plugins
 
@@ -38,13 +38,12 @@ one of those, install `python3` and `python3-venv` with your system's package ma
 
 ### Optional
 
-Each of these only switches on the one thing it is used for. Settings marks one that is absent as
-**NOT FOUND**.
+Each of these only switches on the one thing it is used for.
 
 | What | What it is for | How to get it |
 | --- | --- | --- |
-| **SSH** | Sends a plugin to your MPC over the network. | It comes with macOS. On Windows, add "OpenSSH Client" under Windows Settings, Optional features. On Linux, install `openssh-client`. |
-| **Claude Code** | Lets Claude do the work through your own Claude sign-in, without a key. | Install it from [claude.com/claude-code](https://claude.com/claude-code) and sign in to it. It has to be version 2.1.259 or newer: `claude update` in a terminal brings it up to date. Not needed when you use a key or another service. |
+| **SSH** | Sends a plugin to your MPC over the network. | It comes with macOS. On Windows, add "OpenSSH Client" under Windows Settings, Optional features. On Linux, install `openssh-client`. Settings marks it **NOT FOUND** when it is absent. |
+| **Claude Code** | Lets Claude do the work through your own Claude sign-in, without a key. | MP Forge installs it for you: press **SET UP CLAUDE CODE** in the model menu. [Choosing an AI](./choosing-an-ai.md#set-up-claude-code) says what happens. Not needed when you use a key or another service. |
 
 ### On Linux
 

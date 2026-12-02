@@ -9,7 +9,9 @@
   const { element, remember, recall, thisComputer } = window.helpers;
   const { askForSecret, button } = window.sheets;
   const aiAccounts = window.aiAccounts;
+  const claudeCode = window.claudeCode;
 
+  const HOW_CLAUDE_CODE_STANDS = { ready: "Ready", "not-installed": "Not installed", "too-old": "Update needed", "not-signed-in": "Not signed in" };
   const OPENS_WITH_NEW = "new";
   const OPENS_WITH_LAST = "last";
   const MPC_ACCOUNT = "mpc";
@@ -204,8 +206,18 @@
     return row;
   }
 
+  // Claude Code has no key either. It is set up on a sheet of its own, which installs it and opens its sign-in.
+  function claudeCodeRow() {
+    const row = element("div", "account");
+    const isReady = !claudeCode.needs();
+    const does = button("item-button", isReady ? "CHECK AGAIN" : "SET UP");
+    does.addEventListener("click", () => (isReady ? claudeCode.refresh() : claudeCode.setUp()));
+    row.append(element("span", "account-name", "Claude Code"), element("span", "soft", HOW_CLAUDE_CODE_STANDS[claudeCode.standing()]), does);
+    return row;
+  }
+
   function drawAccounts() {
-    parts.accounts.replaceChildren(...aiAccounts.all().map(accountRow));
+    parts.accounts.replaceChildren(claudeCodeRow(), ...aiAccounts.all().map(accountRow));
   }
 
   // --- Which copy this is -----------------------------------------------------------------------
@@ -254,6 +266,7 @@
     parts.webSearchKey.addEventListener("click", changeSearchKey);
     readWebSearch();
     aiAccounts.onChange(drawAccounts);
+    claudeCode.onChange(drawAccounts);
     drawAccounts();
     readMpcPassword();
     sayWhichCopyThisIs();

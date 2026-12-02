@@ -93,7 +93,8 @@ tools to install.
 
 1. Download MP Forge for macOS, Windows or Linux from the [download page][download].
 2. Install it and open it. MP Forge checks what it needs on your computer and fetches Python and Akai's
-   build tools itself if they are missing. There is nothing else to install.
+   build tools itself if they are missing. If you use Claude, it installs Claude Code for you as well and
+   opens its sign-in. There is nothing else to install.
 3. Follow [Get started][get-started] from there: pick an AI, make your first plugin, check it and send it.
 
 What you need besides MP Forge itself:

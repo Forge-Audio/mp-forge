@@ -1,0 +1,57 @@
+# Installs Claude Code the way MP Forge does for a musician, on a fresh computer of each kind, and checks that
+# MP Forge then finds it without being told where it is.
+#
+# It downloads Claude Code from Anthropic, about 400 MB for each system, so it is only ever started by hand.
+# Signing in is not tried here: that is between a musician and Claude Code.
+name: Try setting up Claude Code
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  set-up-claude-code:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-latest, macos-latest, ubuntu-24.04]
+    defaults:
+      run:
+        shell: bash
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install what the engine's sound needs on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev
+
+      - name: Use the current Rust
+        run: rustup update stable && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          workspaces: engine
+
+      - name: Say whether this computer has a Claude Code already
+        run: command -v claude || echo "No Claude Code is found by name, as on a musician's new computer."
+
+      - name: Install Claude Code as MP Forge does, then find it
+        run: cargo test --locked --lib claude_code_setup::tests::the_real_claude_code_is_installed -- --ignored --nocapture
+
+      - name: Ask the system whose signature the installed Claude Code carries
+        if: runner.os != 'Linux'
+        run: cargo test --locked --lib claude_code_setup::tests::the_system_finds_anthropics_signature -- --ignored --nocapture
+

@@ -8,9 +8,9 @@
 (function () {
   "use strict";
 
-  const { ask } = window.backend;
   const { element, remember, recall } = window.helpers;
   const aiAccounts = window.aiAccounts;
+  const claudeCode = window.claudeCode;
 
   const ANTHROPIC = "anthropic";
   // How many tokens the context of each of these Claude models holds, as Anthropic documents it.
@@ -88,15 +88,7 @@
   const ROOM_LOCAL_MODELS_NEED = "These run on this computer, with no account and nothing sent away. In Ollama's settings, give them a context length of 64000 or more, or they lose track of what they were asked.";
   const NO_LOCAL_MODELS = "No model here can use tools yet. Get one in Ollama that can, such as qwen3, then open this list again.";
 
-  // What stands between Claude Code and the work, said in red among Claude's models. Nothing is said while it is
-  // ready, nor while Claude is reached with a key and Claude Code is not used.
-  const CLAUDE_CODE_NEEDS = {
-    "too-old": { note: "UPDATE NEEDED", words: "Your Claude Code is older than MP Forge needs. Run  claude update  in a terminal, then open this menu again." },
-    "not-signed-in": { note: "SIGN IN NEEDED", words: "Claude Code is not signed in. Run  claude  in a terminal and sign in with /login, then open this menu again." },
-    "not-installed": { note: "NOT INSTALLED", words: "Claude Code was not found on this computer. Install it from claude.com/claude-code, or set Connection to Claude API and add a key." },
-  };
-  const CLAUDE_CODE_IS_READY = "ready";
-  let claudeCodeStands = CLAUDE_CODE_IS_READY;
+  const SET_UP_CLAUDE_CODE = "SET UP CLAUDE CODE";
 
   const picked = {};
   // What is known of each service's models: nothing yet, a list, or why the list could not be had.
@@ -387,19 +379,24 @@
     return modelsOf(service).map((model) => modelRow(service, model, model.name));
   }
 
+  // What stands between Claude Code and the work, said in red among Claude's models with a way to set it up.
+  // Nothing is said while it is ready, nor while Claude is reached with a key and Claude Code is not used.
   function whatClaudeCodeNeeds() {
-    return picked.ai === DIRECT_CONNECTION ? undefined : CLAUDE_CODE_NEEDS[claudeCodeStands];
+    return picked.ai === DIRECT_CONNECTION ? undefined : claudeCode.needs();
   }
 
   // Claude Code is asked how it stands when the app starts and each time the menu is opened, so what the menu
-  // says is right again as soon as the musician has updated it or signed in.
-  function askHowClaudeCodeStands() {
-    ask("claude_code_standing").then((stands) => {
-      if (stands === claudeCodeStands) return;
-      claudeCodeStands = stands;
-      markTheOpener();
-      if (!search.value) drawModels();
-    }, () => {});
+  // says is right again as soon as it has been set up.
+  function showHowClaudeCodeStandsNow() {
+    markTheOpener();
+    if (!search.value) drawModels();
+  }
+
+  function setUpRow() {
+    const row = menuRow("menuitem", "set-up-row");
+    row.append(element("span", "", SET_UP_CLAUDE_CODE));
+    row.addEventListener("click", () => { popup.close(); claudeCode.setUp(); });
+    return row;
   }
 
   function markTheOpener() {
@@ -409,7 +406,7 @@
   function whatAnthropicShows(service) {
     const needs = whatClaudeCodeNeeds();
     const models = modelsOf(service).map((model) => modelRow(service, model, model.name));
-    return needs ? [element("div", "menu-words needs-doing", needs.words), ...models] : models;
+    return needs ? [element("div", "menu-words needs-doing", needs.words), setUpRow(), ...models] : models;
   }
 
   function noteBeside(service) {
@@ -562,7 +559,7 @@
     drawModels();
     markTheOpener();
     if (!isOpen) return;
-    askHowClaudeCodeStands();
+    claudeCode.refresh();
     loadEveryListThatCanBeHad();
     search.focus();
   }
@@ -574,8 +571,15 @@
     restoreModel();
     popup = window.popupMenu(opener, menu, draw);
     aiAccounts.onChange(() => { forgetListings(); letGoOfAModelNoLongerOffered(); draw(!menu.hidden); pickListeners.forEach((tell) => tell()); });
+    claudeCode.onChange(showHowClaudeCodeStandsNow);
     draw(false);
-    askHowClaudeCodeStands();
+  }
+
+  // Whether the picked model can be asked for work. One reached through a Claude Code that is not ready has
+  // the musician offered to set it up first.
+  function isReadyToWork() {
+    const isThroughClaudeCode = pickedModel.provider === ANTHROPIC && picked.ai !== DIRECT_CONNECTION;
+    return isThroughClaudeCode ? claudeCode.makeSureItIsReady() : Promise.resolve(true);
   }
 
   // Whether the picked model's own service looks things up for it. MP Forge's own lookups are tools, which
@@ -607,7 +611,7 @@
   }
 
   window.aiMenu = {
-    start, chosen, contextWindow, usesChatGptPlan, looksThingsUp, hasLookupsOfItsOwn, showModelOf, pluginWasRenamed, pluginWasDeleted,
+    start, chosen, contextWindow, usesChatGptPlan, looksThingsUp, hasLookupsOfItsOwn, isReadyToWork, showModelOf, pluginWasRenamed, pluginWasDeleted,
     onPicked: (listener) => pickListeners.push(listener),
   };
 })();

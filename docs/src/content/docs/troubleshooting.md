@@ -83,17 +83,45 @@ that is not text, or anything on your computer, your home network or your MPC.
 Claude Code has to be installed, up to date and signed in. MP Forge asks it each time you open the model
 menu. When something is missing, the menu says so in red at the top of Claude's models, with **UPDATE
 NEEDED**, **SIGN IN NEEDED** or **NOT INSTALLED** beside Anthropic, and the menu's button shows a red mark.
-Settings also lists Claude Code under **What MP Forge needs on this computer**, and marks it **NOT FOUND**
-when it is not installed. Or switch the menu's **Connection** to
-**Claude API** and add a key, or pick a model from another service.
+Press **SET UP CLAUDE CODE** under the red words. The sheet that opens installs or updates Claude Code and
+opens its sign-in. **Settings → AI accounts** shows the same state on a line of its own.
+
+Or switch the menu's **Connection** to **Claude API** and add a key, or pick a model from another service.
+
+### Claude Code could not be downloaded
+
+- **"Check the network and try again."** The download is about 400 MB and comes from `downloads.claude.ai`.
+  Press **INSTALL** again once the network is back.
+- **"Anthropic's download page did not answer with a version."** Claude Code is not offered in every country,
+  and a company network or proxy can stand in the way. If neither is the cause, try again later.
+- **"What arrived is not the Claude Code that Anthropic published"** or **"is not signed by Anthropic."** MP
+  Forge threw the download away without running it. Try again. If it happens twice, something between you and
+  Anthropic is changing the download: do not install it another way on that network.
+- **"Antivirus software may be looking at the file."** On Windows, wait a minute and press **INSTALL** again.
+
+### Claude Code is installed, but MP Forge says NOT INSTALLED
+
+MP Forge looks where Anthropic's installer, npm and WinGet each put Claude Code, and in the folders your
+computer looks for programs in. Press **CHECK AGAIN** on the sheet. If it is still not found, press
+**INSTALL**: MP Forge then installs one where it will find it.
+
+### The sign-in window did not open, or closed too soon
+
+- **It closed before you were signed in.** Press **SIGN IN** again and finish in the window and the browser
+  page it opens.
+- **No window opened.** On Linux, MP Forge needs a terminal it knows how to open. Open one yourself, type
+  `claude auth login`, sign in, then press **CHECK AGAIN**.
+- **You were signed in, but a build says "organization has been disabled" or asks for a key.** A key named
+  `ANTHROPIC_API_KEY` in your computer's environment takes the place of your sign-in. Take it out of the
+  environment, then open MP Forge again.
 
 ### "Claude Code stopped without finishing."
 
 Claude Code started and then gave up. MP Forge passes on what Claude Code said as it did, after **It said:**.
 
-When it says your Claude Code is older than MP Forge needs, run `claude update` in a terminal and try again.
-MP Forge starts Claude Code with its own tools switched off, and an older Claude Code does not know how to
-be started that way. `claude --version` should then say 2.1.259 or newer.
+When it says your Claude Code is older than MP Forge needs, open the model menu, press **SET UP CLAUDE CODE**
+and then **UPDATE**. MP Forge starts Claude Code with its own tools switched off, and an older Claude Code
+does not know how to be started that way. It has to be version 2.1.259 or newer.
 
 ### "The AI is already building five plugins."
 

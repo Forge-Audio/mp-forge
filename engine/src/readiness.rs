@@ -28,7 +28,6 @@ const COMPILER_SET_UP_BY_AKAI: &str = "zigenv";
 /// Asks the compiler Akai's build script set up which version it is. Only one that works can answer.
 const COMPILER_SAYS_ITS_VERSION: [&str; 3] = ["-m", "ziglang", "version"];
 const SENDS_TO_THE_MPC: &str = "ssh";
-const CLAUDE_CODE: &str = "claude";
 
 const FETCH_PYTHON: &str = "Choose GET WHAT IS MISSING. MP Forge fetches a Python of its own, about 30 MB, and installs nothing on your computer.";
 /// For a kind of computer there is no ready-made Python for.
@@ -47,7 +46,6 @@ const GET_SSH: &str = if cfg!(windows) {
 } else {
     "Install openssh-client with your system's package manager."
 };
-const GET_CLAUDE_CODE: &str = "Install Claude Code from claude.com/claude-code and sign in to it. Not needed when you use a key or another service.";
 
 /// One thing MP Forge needs, and whether this computer has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,7 +67,6 @@ pub fn needs_on_this_computer(sdk: &Sdk) -> Vec<Need> {
         Need { name: PYTHON, used_for: "Runs Akai's tools that build and check a plugin.", is_there: python_can_set_up_the_compiler(sdk), is_required: true, how_to_get: get_python, can_be_fetched: python_can_be_fetched },
         Need { name: BUILD_TOOLS, used_for: "The compiler that turns a plugin's code into what the MPC runs.", is_there: has_a_working_compiler(sdk), is_required: true, how_to_get: GET_THE_BUILD_TOOLS, can_be_fetched: true },
         Need { name: "SSH", used_for: "Sends a plugin to your MPC over the network.", is_there: is_installed(SENDS_TO_THE_MPC), is_required: false, how_to_get: GET_SSH, can_be_fetched: false },
-        Need { name: "Claude Code", used_for: "Lets Claude do the work through your own Claude sign-in, without a key.", is_there: is_installed(CLAUDE_CODE), is_required: false, how_to_get: GET_CLAUDE_CODE, can_be_fetched: false },
     ]
 }
 

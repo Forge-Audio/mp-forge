@@ -59,7 +59,7 @@ this computer**. Each thing is marked:
 | **MISSING** | No plugin can be made without it. MP Forge could not fetch it, most often because the network was not there. |
 | **NOT FOUND** | Optional. Only the one thing it is used for is switched off. |
 
-![The settings list of what MP Forge needs: Python 3, Akai's build tools and SSH marked OK, and Claude Code marked NOT FOUND, with the button CHECK AGAIN.](../../assets/screenshots/settings-what-mp-forge-needs.png)
+![The settings list of what MP Forge needs: Python 3, Akai's build tools and SSH, each marked OK, with the button CHECK AGAIN.](../../assets/screenshots/settings-what-mp-forge-needs.png)
 
 - If **Python 3** or **Akai's build tools** is still marked MISSING, check the network and press
   **GET WHAT IS MISSING**. MP Forge tries again.
@@ -78,11 +78,18 @@ time you pick a model from a service you have not used, MP Forge asks you to sig
 
 ![The model menu open under the top bar: a search box, Claude models listed under Anthropic, the other services each with an ADD KEY or SIGN IN button, and the settings Effort, Connection and Web lookups.](../../assets/screenshots/choose-an-ai.png)
 
-MP Forge starts on a Claude model, reached through Claude Code. That works with no key if you have Claude
-Code installed and signed in. If you do not, pick a model from any other service in the menu.
+MP Forge starts on a Claude model, reached with no key through Claude Code, Anthropic's own program. When
+Claude Code is not on your computer yet, or not signed in, the menu says so in red. Press **SET UP CLAUDE
+CODE** under it, or just press **BUILD IT**: the same sheet opens.
 
-If Claude Code has been on your computer for a while, bring it up to date first: run `claude update` in a
-terminal. MP Forge needs version 2.1.259 or newer, and an older one stops as soon as a build starts.
+1. **INSTALL** downloads Claude Code from Anthropic, about 400 MB, and has it install itself. There is no
+   command to type.
+2. **SIGN IN** opens Claude Code's own sign-in in a window of its own and in your browser. Sign in there with
+   your Claude account. MP Forge ticks the line by itself when you are done.
+
+A Claude Code that has been on your computer for a while may be older than MP Forge needs. The sheet then
+offers **UPDATE** in place of INSTALL. If you would sooner not use Claude Code, pick a model from any other
+service in the menu.
 
 [Choosing an AI](./choosing-an-ai.md) lists every service and how each one is connected.
 

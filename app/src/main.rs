@@ -9,6 +9,7 @@
 
 mod accounts;
 mod chatgpt;
+mod claude_code_setup;
 mod commands;
 mod key_store;
 mod payloads;
@@ -158,6 +159,7 @@ fn open_window() -> ExitCode {
         .manage(SamplePlayer::default())
         .manage(picked_card::PickedCard::default())
         .manage(Offer::default())
+        .manage(claude_code_setup::SettingUp::default())
         .invoke_handler(tauri::generate_handler![
             commands::library,
             commands::open_plugin,
@@ -191,6 +193,9 @@ fn open_window() -> ExitCode {
             updates::open_download_page,
             accounts::ai_accounts,
             accounts::claude_code_standing,
+            claude_code_setup::install_claude_code,
+            claude_code_setup::sign_in_to_claude_code,
+            claude_code_setup::stop_setting_up_claude_code,
             accounts::keep_key,
             accounts::forget_key,
             accounts::mpc_password_is_kept,

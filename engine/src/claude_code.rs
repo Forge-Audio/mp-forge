@@ -7,6 +7,7 @@
 //! too unless the user has allowed web access. Those switches are Claude Code's own, so on this
 //! route the lock-down depends on Claude Code honouring them.
 
+use std::ffi::OsString;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -20,11 +21,13 @@ use serde_json::{Value, json};
 
 use crate::agent::{AgentError, Event, ModelError, Worker};
 use crate::ai_settings::AiSettings;
+use crate::claude_code_setup::installed_program;
 use crate::mcp_server::SERVER_NAME;
 use crate::plugin_tools::TOOL_NAMES;
 use crate::process::{ErrorOutput, RunError, command_for, end_with_all_it_started, run_with_time_limit, temporary_file_of_its_own};
 use crate::stop_signal::StopSignal;
 
+/// What Claude Code is called where it is found by name.
 const PROGRAM: &str = "claude";
 /// Claude Code's own tools for searching the web and reading a page. Neither can change anything.
 const WEB_TOOLS: [&str; 2] = ["WebSearch", "WebFetch"];
@@ -37,11 +40,11 @@ const LARGEST_COMPACTION_LIMIT: u64 = 1_000_000;
 /// What Claude Code counts as read for one request: what was sent fresh, and what was kept from before.
 const TOKENS_READ: [&str; 3] = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"];
 const WATCH_INTERVAL: Duration = Duration::from_millis(500);
-const HOW_TO_SET_UP: &str = "Install Claude Code, run `claude` once in a terminal and sign in with /login, then try again.";
+const HOW_TO_SET_UP: &str = "Open the model menu, choose SET UP CLAUDE CODE, then try again.";
 const STOPPED_WITHOUT_FINISHING: &str = "Claude Code stopped without finishing.";
 /// What a Claude Code from before one of the switches it is started with says of that switch.
 const DOES_NOT_KNOW_A_SWITCH: &str = "unknown option";
-const HOW_TO_UPDATE: &str = "Your Claude Code is older than MP Forge needs. Run `claude update` in a terminal, then try again.";
+const HOW_TO_UPDATE: &str = "Your Claude Code is older than MP Forge needs. Open the model menu, choose SET UP CLAUDE CODE to update it, then try again.";
 /// As much of what Claude Code said on its way out as a musician can read, or pass on to whoever helps them.
 const LAST_LINES_PASSED_ON: usize = 3;
 const LONGEST_PASSED_ON: usize = 400;
@@ -77,10 +80,16 @@ pub fn standing() -> Standing {
     if says_it_is_signed_out(&its_sign_in) { Standing::NotSignedIn } else { Standing::Ready }
 }
 
+/// Claude Code where its own installer puts it, when it is there, and otherwise by name: one installed another
+/// way is found among the folders programs are looked for in.
+pub(crate) fn program() -> OsString {
+    installed_program().map_or_else(|| OsString::from(PROGRAM), OsString::from)
+}
+
 /// What Claude Code prints when asked. None when it could not be started at all. One that never answers
 /// has said nothing.
 fn answer_to(asked: &[&str]) -> Option<String> {
-    let mut claude_code = command_for(PROGRAM);
+    let mut claude_code = command_for(program());
     claude_code.args(asked);
     match run_with_time_limit(&mut claude_code, TIME_TO_ANSWER) {
         Ok(answered) => Some(answered.output),
@@ -100,6 +109,16 @@ fn version_in(said: &str) -> Option<Version> {
 
 fn says_it_is_signed_out(said: &str) -> bool {
     serde_json::from_str::<Value>(said).is_ok_and(|status| status["loggedIn"] == false)
+}
+
+/// Whether Claude Code says in so many words that it is signed in. Unlike its standing, an answer that is not
+/// understood counts for nothing here: this is asked while waiting for a sign-in to finish.
+pub(crate) fn says_it_is_signed_in() -> bool {
+    answer_to(&SAYS_WHETHER_IT_IS_SIGNED_IN).is_some_and(|said| is_a_plain_yes(&said))
+}
+
+fn is_a_plain_yes(said: &str) -> bool {
+    serde_json::from_str::<Value>(said).is_ok_and(|status| status["loggedIn"] == true)
 }
 
 /// The command that starts the workbench's own tool server for one plugin.
@@ -228,7 +247,7 @@ impl Drop for InstructionsFile {
 /// Claude Code, made ready with everything switched off but what the launch names.
 fn made_ready(launch: &Launch) -> Result<MadeReady, AgentError> {
     let instructions = InstructionsFile::holding(launch.instructions).map_err(|problem| ModelError::Unreachable(format!("Its instructions could not be written for Claude Code: {problem}")))?;
-    let mut command = command_for(PROGRAM);
+    let mut command = command_for(program());
     command.current_dir(launch.directory).stdin(Stdio::piped()).stdout(Stdio::piped());
     let complaints = ErrorOutput::of(&mut command).map_err(|problem| ModelError::Unreachable(format!("Claude Code could not be listened to: {problem}")))?;
     command.args(["--print", "--output-format", "stream-json", "--verbose"]);
@@ -355,7 +374,7 @@ fn why_it_stopped_early(complaints: &str) -> String {
     format!("{STOPPED_WITHOUT_FINISHING}{what_to_do} It said: {last_words}")
 }
 
-fn last_words_of(complaints: &str) -> String {
+pub(crate) fn last_words_of(complaints: &str) -> String {
     let lines: Vec<&str> = complaints.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
     let last_lines = lines[lines.len().saturating_sub(LAST_LINES_PASSED_ON)..].join(" ");
     last_lines.chars().take(LONGEST_PASSED_ON).collect()
@@ -597,7 +616,7 @@ mod tests {
         let (transcript, narration) = heard(&[error_notice, finished_with(problem, true)]);
 
         assert!(narration.is_empty());
-        assert!(matches!(transcript.closing_words(), Err(ModelError::NoCredential(message)) if message.contains("/login")));
+        assert!(matches!(transcript.closing_words(), Err(ModelError::NoCredential(message)) if message.contains("SET UP CLAUDE CODE")));
     }
 
     #[test]
@@ -631,6 +650,13 @@ mod tests {
     }
 
     #[test]
+    fn only_a_plain_yes_counts_as_signed_in_while_waiting_for_a_sign_in() {
+        assert!(is_a_plain_yes(r#"{ "loggedIn": true, "authMethod": "claude.ai" }"#));
+        assert!(!is_a_plain_yes(r#"{ "loggedIn": false }"#));
+        assert!(!is_a_plain_yes("") && !is_a_plain_yes("Signed in") && !is_a_plain_yes("{}"));
+    }
+
+    #[test]
     fn only_a_plain_no_counts_as_signed_out() {
         assert!(says_it_is_signed_out(r#"{ "loggedIn": false, "authMethod": "none" }"#));
         assert!(!says_it_is_signed_out(r#"{ "loggedIn": true }"#));
@@ -657,7 +683,7 @@ mod tests {
     fn a_claude_code_too_old_for_its_switches_is_reported_with_how_to_update_it() {
         let why = stopped_early_saying("error: unknown option '--restricted'\n");
 
-        assert!(why.contains("claude update") && why.ends_with("It said: error: unknown option '--restricted'"), "{why}");
+        assert!(why.contains("SET UP CLAUDE CODE to update it") && why.ends_with("It said: error: unknown option '--restricted'"), "{why}");
     }
 
     #[test]

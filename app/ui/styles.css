@@ -817,6 +817,13 @@ body.keeps-still .timeline-link { animation: none; }
 .sheet .window-body > .item-button { align-self: flex-start; }
 .sheet .item-button.is-asking { background: var(--accent); color: var(--accent-ink); }
 .sheet-problem[hidden] { display: none; }
+
+/* Setting up Claude Code: how much of it has arrived, and the other ways of signing in. */
+.setup-bar { height: 12px; border: 2px solid var(--line); background: var(--well); }
+.setup-bar-arrived { height: 100%; background: var(--accent); }
+.setup-other-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.setup-bar[hidden], .setup-other-ways[hidden] { display: none; }
+.menu-row.set-up-row { justify-content: center; margin: 0 10px 6px; width: auto; border: 2px solid var(--line); background: var(--accent); color: var(--accent-ink); font-family: var(--label-letters); font-size: 12px; }
 .sheet-problem { padding: 6px 10px; border: 2px solid var(--accent); font-size: 15px; }
 
 /* Settings */

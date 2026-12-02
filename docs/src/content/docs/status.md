@@ -18,6 +18,9 @@ It is free and open source, under the GNU General Public License, version 3 or l
   listed in the Open MPC catalog. [Share a plugin](./sharing-plugins.md) has all three.
 - Leaving comments pinned to a spot or an area of a plugin's screen, which travel with the file. When a copy
   comes back changed, reviewing it against yours and taking the parts you want.
+- Setting up Claude Code from inside MP Forge: it is installed from Anthropic with one button, and its own
+  sign-in opens with another. This is new, and has not yet been tried from start to finish on a musician's
+  computer.
 - Web lookups for every model. Where a model's service has none, MP Forge reads web pages and searches for
   it. [Choosing an AI](./choosing-an-ai.md#web-lookups-for-models-that-have-none-of-their-own) says how.
 - Experimental: apps and Knob FX for the MPC Sample. Apps have been tried on firmware 1.3.0.12 only, and

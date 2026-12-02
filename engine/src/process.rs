@@ -12,10 +12,11 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use crate::program_folders;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
 /// Lists every running process with the one that started it, a pair of numbers on each line.
@@ -25,55 +26,44 @@ const END_AT_ONCE: (&str, &str) = ("kill", "-KILL");
 const END_WITH_ALL_IT_STARTED_ON_WINDOWS: (&str, [&str; 3]) = ("taskkill", ["/T", "/F", "/PID"]);
 /// The endings Windows runs a program under, a program proper before a script.
 const ENDINGS_WINDOWS_RUNS: [&str; 3] = ["exe", "cmd", "bat"];
-/// Has the musician's own shell say which folders it looks for programs in, between marks nothing else prints.
-const SHELL_SAYS_ITS_FOLDERS: [&str; 2] = ["-ilc", "printf '<<folders:%s>>' \"$PATH\""];
-const FOLDERS_ARE_SAID_BETWEEN: (&str, &str) = ("<<folders:", ">>");
-const LONGEST_WAIT_FOR_THE_SHELL: Duration = Duration::from_secs(5);
 
 /// A command for a program named the way a person names it, such as `claude` or `python`. On Windows it is found
 /// under whichever ending it was installed with, and it is started without a console window of its own.
 pub fn command_for(program: impl AsRef<OsStr>) -> Command {
-    let mut command = Command::new(as_this_system_names(program.as_ref()));
-    command.env("PATH", searched_folders());
+    let mut command = command_finding(program.as_ref());
     without_a_window_of_its_own(&mut command);
+    command
+}
+
+/// A command for a program the musician is to see and answer, which Windows gives a console window of its own.
+#[cfg(windows)]
+pub(crate) fn command_shown_for(program: impl AsRef<OsStr>) -> Command {
+    use std::os::windows::process::CommandExt;
+    const A_CONSOLE_OF_ITS_OWN: u32 = 0x0000_0010;
+    let mut command = command_finding(program.as_ref());
+    command.creation_flags(A_CONSOLE_OF_ITS_OWN);
+    command
+}
+
+fn command_finding(program: &OsStr) -> Command {
+    let mut command = Command::new(as_this_system_names(program));
+    command.env("PATH", program_folders::searched());
     command
 }
 
 /// Whether this computer has the program among those it can start by name.
 pub fn is_installed(program: &str) -> bool {
-    let mut folders = env::split_paths(searched_folders());
-    if cfg!(windows) { installed_among(folders, OsStr::new(program)).is_some() } else { folders.any(|folder| folder.join(program).is_file()) }
+    where_found(OsStr::new(program)).is_some()
 }
 
-/// Where programs are looked for. An app opened from the desktop, and not from a terminal, is only told of the
-/// system's own folders, so a program the musician installed themselves, such as `claude`, would not be found.
-/// On macOS and Linux the folders their own shell looks in are asked for once and looked in as well.
-fn searched_folders() -> &'static OsString {
-    static SEARCHED: OnceLock<OsString> = OnceLock::new();
-    SEARCHED.get_or_init(|| {
-        let told_of = env::var_os("PATH").unwrap_or_default();
-        let of_the_shell = if cfg!(unix) { folders_the_shell_looks_in() } else { None };
-        of_the_shell.and_then(|of_the_shell| both_searched(&told_of, &of_the_shell)).unwrap_or(told_of)
-    })
+/// The program's own file, for telling something else where it is. One that is not found keeps its name.
+pub(crate) fn file_of(program: &OsStr) -> PathBuf {
+    where_found(program).unwrap_or_else(|| PathBuf::from(program))
 }
 
-fn both_searched(first: &OsStr, then: &OsStr) -> Option<OsString> {
-    env::join_paths(env::split_paths(first).chain(env::split_paths(then))).ok()
-}
-
-fn folders_the_shell_looks_in() -> Option<OsString> {
-    let mut shell = Command::new(env::var_os("SHELL")?);
-    shell.args(SHELL_SAYS_ITS_FOLDERS);
-    let said = run_with_time_limit(&mut shell, LONGEST_WAIT_FOR_THE_SHELL).ok()?.output;
-    folders_said_in(&said).map(OsString::from)
-}
-
-/// A shell prints greetings and warnings of its own as it starts, so only what stands between the marks is taken.
-fn folders_said_in(said: &str) -> Option<&str> {
-    let (opening, closing) = FOLDERS_ARE_SAID_BETWEEN;
-    let (_, after_the_opening) = said.split_once(opening)?;
-    let (folders, _) = after_the_opening.split_once(closing)?;
-    Some(folders).filter(|folders| !folders.is_empty())
+fn where_found(program: &OsStr) -> Option<PathBuf> {
+    let folders = env::split_paths(program_folders::searched());
+    if cfg!(windows) { installed_among(folders, program) } else { folders.map(|folder| folder.join(program)).find(|file| file.is_file()) }
 }
 
 /// Windows only finds a program by its bare name when it ends in `.exe`. One installed as a script, as `claude.cmd`
@@ -82,8 +72,7 @@ fn as_this_system_names(program: &OsStr) -> OsString {
     if !cfg!(windows) {
         return program.to_os_string();
     }
-    let searched = env::var_os("PATH").unwrap_or_default();
-    installed_among(env::split_paths(&searched), program).map_or_else(|| program.to_os_string(), PathBuf::into_os_string)
+    where_found(program).map_or_else(|| program.to_os_string(), PathBuf::into_os_string)
 }
 
 /// The program's file in the first of these folders to hold it. A program asked for by a path, or by a name
@@ -280,8 +269,52 @@ pub(crate) fn temporary_file_of_its_own(ending: &str) -> PathBuf {
     std::env::temp_dir().join(format!("workbench-{}-{number}.{ending}", std::process::id()))
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_process_started_is_found_however_far_down_and_nothing_else_is() {
+        let running = [(10, 1), (11, 10), (12, 11), (13, 10), (20, 1), (21, 20)].map(|(id, started_by)| Running { id, started_by });
+
+        assert_eq!(started_by(10, &running), [11, 13, 12]);
+        assert!(started_by(12, &running).is_empty());
+    }
+
+    #[test]
+    fn a_line_of_the_list_that_is_not_two_numbers_is_left_out() {
+        assert!(running_on("  412   1").is_some_and(|process| process.id == 412 && process.started_by == 1));
+        assert!(running_on("PID PPID").is_none() && running_on("412").is_none());
+    }
+
+    #[test]
+    fn on_windows_a_program_is_found_under_the_ending_it_was_installed_with() {
+        let folders = ["empty", "scripts", "programs"].map(|name| std::env::temp_dir().join(format!("workbench-found-{}-{name}", std::process::id())));
+        folders.iter().for_each(|folder| fs::create_dir_all(folder).unwrap());
+        fs::write(folders[1].join("claude.cmd"), "").unwrap();
+        fs::write(folders[2].join("claude.exe"), "").unwrap();
+        fs::write(folders[2].join("claude.cmd"), "").unwrap();
+        let found = |from: usize, program: &str| installed_among(folders[from..].iter().cloned(), OsStr::new(program));
+
+        assert_eq!(found(0, "claude"), Some(folders[1].join("claude.cmd")));
+        assert_eq!(found(2, "claude"), Some(folders[2].join("claude.exe")));
+        assert_eq!(found(0, "codex"), None);
+        assert_eq!(found(0, "claude.cmd"), None);
+        assert_eq!(found(0, "scripts/claude"), None);
+        folders.iter().for_each(|folder| fs::remove_dir_all(folder).unwrap());
+    }
+
+    #[test]
+    fn a_program_this_computer_lacks_is_not_found_and_cannot_be_started() {
+        let result = run_with_time_limit(&mut Command::new("no-such-workbench-command"), Duration::from_secs(1));
+
+        assert!(!is_installed("no-such-workbench-command"));
+        assert!(matches!(result, Err(RunError::CouldNotStart(_))));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests_with_a_shell {
     use super::*;
 
     fn shell(script: &str) -> Command {
@@ -335,69 +368,9 @@ mod tests {
     }
 
     #[test]
-    fn what_a_process_started_is_found_however_far_down_and_nothing_else_is() {
-        let running = [(10, 1), (11, 10), (12, 11), (13, 10), (20, 1), (21, 20)].map(|(id, started_by)| Running { id, started_by });
-
-        assert_eq!(started_by(10, &running), [11, 13, 12]);
-        assert!(started_by(12, &running).is_empty());
-    }
-
-    #[test]
-    fn a_line_of_the_list_that_is_not_two_numbers_is_left_out() {
-        assert!(running_on("  412   1").is_some_and(|process| process.id == 412 && process.started_by == 1));
-        assert!(running_on("PID PPID").is_none() && running_on("412").is_none());
-    }
-
-    #[test]
-    fn on_windows_a_program_is_found_under_the_ending_it_was_installed_with() {
-        let folders = ["empty", "scripts", "programs"].map(|name| std::env::temp_dir().join(format!("workbench-found-{}-{name}", std::process::id())));
-        folders.iter().for_each(|folder| fs::create_dir_all(folder).unwrap());
-        fs::write(folders[1].join("claude.cmd"), "").unwrap();
-        fs::write(folders[2].join("claude.exe"), "").unwrap();
-        fs::write(folders[2].join("claude.cmd"), "").unwrap();
-        let found = |from: usize, program: &str| installed_among(folders[from..].iter().cloned(), OsStr::new(program));
-
-        assert_eq!(found(0, "claude"), Some(folders[1].join("claude.cmd")));
-        assert_eq!(found(2, "claude"), Some(folders[2].join("claude.exe")));
-        assert_eq!(found(0, "codex"), None);
-        assert_eq!(found(0, "claude.cmd"), None);
-        assert_eq!(found(0, "scripts/claude"), None);
-        folders.iter().for_each(|folder| fs::remove_dir_all(folder).unwrap());
-    }
-
-    #[test]
-    fn the_shells_folders_are_read_from_between_the_marks_whatever_else_it_prints() {
-        assert_eq!(folders_said_in("Welcome back!\n<<folders:/usr/bin:/opt/homebrew/bin>>\nbye"), Some("/usr/bin:/opt/homebrew/bin"));
-        assert_eq!(folders_said_in("no marks here"), None);
-        assert_eq!(folders_said_in("<<folders:>>"), None);
-    }
-
-    #[test]
-    fn a_program_this_computer_has_is_found_by_name_and_one_it_lacks_is_not() {
+    fn a_program_this_computer_has_is_found_by_name_and_its_file_can_be_told() {
         assert!(is_installed("sh"));
-        assert!(!is_installed("no-such-workbench-command"));
-    }
-
-    #[test]
-    fn the_folders_the_shell_looks_in_are_looked_in_after_those_the_app_was_told_of() {
-        let both = both_searched(OsStr::new("/usr/bin:/bin"), OsStr::new("/bin:/opt/tools/bin")).unwrap();
-
-        assert_eq!(env::split_paths(&both).collect::<Vec<_>>(), ["/usr/bin", "/bin", "/bin", "/opt/tools/bin"].map(PathBuf::from));
-    }
-
-    /// Not every computer that runs these tests has a shell of the musician's: one that builds them unattended
-    /// may have none. Where there is one, what it says is among the folders looked in.
-    #[test]
-    fn where_this_computer_has_a_shell_its_folders_are_looked_in() {
-        let Some(of_the_shell) = folders_the_shell_looks_in() else { return };
-
-        assert!(env::split_paths(&of_the_shell).all(|of_the_shell| env::split_paths(searched_folders()).any(|folder| folder == of_the_shell)));
-    }
-
-    #[test]
-    fn reports_a_command_that_does_not_exist() {
-        let result = run_with_time_limit(&mut Command::new("no-such-workbench-command"), Duration::from_secs(1));
-
-        assert!(matches!(result, Err(RunError::CouldNotStart(_))));
+        assert!(file_of(OsStr::new("sh")).is_absolute());
+        assert_eq!(file_of(OsStr::new("no-such-workbench-command")), PathBuf::from("no-such-workbench-command"));
     }
 }

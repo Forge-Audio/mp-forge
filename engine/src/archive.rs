@@ -20,18 +20,8 @@ pub(crate) struct Archive<'a> {
 }
 
 impl Archive<'_> {
-    /// The SHA-256 of the archive, written the way such fingerprints are published.
     pub(crate) fn fingerprint(&self) -> io::Result<String> {
-        let mut reading = File::open(self.file)?;
-        let mut fingerprint = Context::new(&SHA256);
-        let mut piece = [0u8; 64 * 1024];
-        loop {
-            let read = reading.read(&mut piece)?;
-            if read == 0 {
-                return Ok(fingerprint.finish().as_ref().iter().map(|byte| format!("{byte:02x}")).collect());
-            }
-            fingerprint.update(&piece[..read]);
-        }
+        fingerprint_of(self.file)
     }
 
     /// Unpacks the folder the archive holds as `folder`, in place of whatever was there before.
@@ -42,6 +32,20 @@ impl Archive<'_> {
         remove_if_there(folder)?;
         fs::rename(arriving.join(self.holds), folder)?;
         remove_if_there(&arriving)
+    }
+}
+
+/// The SHA-256 of a file, written the way such fingerprints are published.
+pub(crate) fn fingerprint_of(file: &Path) -> io::Result<String> {
+    let mut reading = File::open(file)?;
+    let mut fingerprint = Context::new(&SHA256);
+    let mut piece = [0u8; 64 * 1024];
+    loop {
+        let read = reading.read(&mut piece)?;
+        if read == 0 {
+            return Ok(fingerprint.finish().as_ref().iter().map(|byte| format!("{byte:02x}")).collect());
+        }
+        fingerprint.update(&piece[..read]);
     }
 }
 

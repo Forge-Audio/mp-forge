@@ -34,7 +34,7 @@ Effort, Connection and Web lookups are the same for every plugin.
 
 | In the menu | How you connect it |
 | --- | --- |
-| **Anthropic** (Claude), through **Claude Code** | Install Claude Code from [claude.com/claude-code](https://claude.com/claude-code) and sign in to it. Keep it up to date with `claude update`: MP Forge needs version 2.1.259 or newer. MP Forge needs no key. This is what MP Forge starts on. |
+| **Anthropic** (Claude), through **Claude Code** | Press **SET UP CLAUDE CODE** in the menu. MP Forge installs Claude Code for you and opens its own sign-in. No key. This is what MP Forge starts on. [More below](#set-up-claude-code). |
 | **Anthropic** (Claude), through the **Claude API** | Paste a key made at console.anthropic.com/settings/keys. |
 | **OpenAI** | Paste a key made at platform.openai.com/api-keys. |
 | **ChatGPT (your plan)** | Press **CONTINUE WITH CHATGPT** and sign in on OpenAI's own page in your browser. This needs a paid ChatGPT plan, Plus or Pro. |
@@ -47,6 +47,29 @@ Effort, Connection and Web lookups are the same for every plugin.
 | **Ollama (on this computer)** | No account and no key. See below. |
 
 For Claude, the menu's **Connection** setting switches between Claude Code and the Claude API.
+
+### Set up Claude Code
+
+Claude Code is Anthropic's own program. Through it, Claude works on your plugins under your own Claude
+account, with no key. MP Forge sets it up on one sheet, **SET UP CLAUDE CODE**, which opens from the model
+menu, from **Settings → AI accounts**, and when you press **BUILD IT** while Claude Code is not ready.
+
+1. **INSTALL** downloads Claude Code from Anthropic, about 400 MB, checks that what arrived is Anthropic's,
+   and has it install itself. It needs no administrator rights, and on Windows no Git for Windows. **STOP**
+   ends the download.
+2. **SIGN IN** opens Claude Code's own sign-in: a console window on Windows, the Terminal on a Mac, your
+   desktop's terminal on Linux, and then your browser. Sign in there. MP Forge waits and ticks the line when
+   Claude Code says it is signed in. **USE AN ANTHROPIC CONSOLE ACCOUNT INSTEAD** signs in to a Console
+   account, which pays for what it uses, in place of a Claude plan.
+
+What MP Forge does and does not do:
+
+- Claude Code comes only from Anthropic, on your say-so, and is never changed. It lands where Anthropic's own
+  installer puts it: `.local/bin` in your home folder. It keeps itself up to date from then on.
+- The sign-in is between you and Claude Code. MP Forge never sees your password and never holds your
+  sign-in. It only asks Claude Code whether it is signed in.
+- A Claude Code you installed yourself is found too, whether with Anthropic's installer, npm or WinGet. One
+  older than version 2.1.259 shows **UPDATE** on the sheet.
 
 ### Models on your own computer
 
@@ -94,7 +117,7 @@ uses it when you have not given it one.
 
 **Settings → AI accounts** shows which services are connected, and takes a key away or signs you out again.
 
-![The AI accounts in Settings: each service on a line of its own with whether a key is kept or you are signed in, and a button to add a key or sign in.](../../assets/screenshots/settings-ai-accounts.png)
+![The AI accounts in Settings: Claude Code first, then each service on a line of its own with whether a key is kept or you are signed in, and a button to add a key or sign in.](../../assets/screenshots/settings-ai-accounts.png)
 
 ## What is sent to the AI
 

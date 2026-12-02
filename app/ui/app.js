@@ -2313,8 +2313,15 @@
       if (typedWaitsItsTurn()) return letTypedWaitItsTurn();
       if (canBeStoppedHere()) return stopWorkOn(state.openName);
       if (aiHasNoRoom() || isBeingWorkedOn(state.openName)) return;
-      if (state.openName === NEW_PLUGIN) startNewPlugin(); else sendTypedChange();
+      sendOnceTheAiIsReady();
     });
+  }
+
+  // An AI that is not set up yet has the musician offered to set it up. What they typed stays in its box, and
+  // goes out only if the AI is ready by the end.
+  async function sendOnceTheAiIsReady() {
+    if (!(await aiMenu.isReadyToWork())) return;
+    if (state.openName === NEW_PLUGIN) startNewPlugin(); else sendTypedChange();
   }
 
   // The menu for the open plugin closes as soon as one of its rows is picked.
@@ -2422,6 +2429,7 @@
 
   async function start() {
     await aiAccounts.start(page.appSheet);
+    window.claudeCode.start(page.appSheet);
     appSettings.start(settingsParts());
     window.settingsGroups.start(document.getElementById("settings-groups"), document.getElementById("settings-shown"));
     window.pluginsFolder.start(pluginsFolderParts(), pluginsAreKeptElsewhere);

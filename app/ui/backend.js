@@ -336,7 +336,6 @@
     { name: "Python 3", usedFor: "Runs Akai's tools that build and check a plugin.", isThere: true, isRequired: true, howToGet: "Choose GET WHAT IS MISSING. MP Forge fetches a Python of its own, about 30 MB, and installs nothing on your computer.", canBeFetched: true },
     { name: "Akai's build tools", usedFor: "The compiler that turns a plugin's code into what the MPC runs.", isThere: false, isRequired: true, howToGet: "Choose GET WHAT IS MISSING. Akai's build script fetches its compiler once, about 50 MB.", canBeFetched: true },
     { name: "SSH", usedFor: "Sends a plugin to your MPC over the network.", isThere: true, isRequired: false, howToGet: "", canBeFetched: false },
-    { name: "Claude Code", usedFor: "Lets Claude do the work through your own Claude sign-in, without a key.", isThere: false, isRequired: false, howToGet: "Install Claude Code from claude.com/claude-code and sign in to it. Not needed when you use a key or another service.", canBeFetched: false },
   ];
   let demoToolsFetched = false;
 
@@ -355,6 +354,33 @@
       setTimeout(() => emit("update-progress", { installing: true }), 2000);
       return new Promise((resolve, reject) => setTimeout(() => reject("The demo has nothing to install. The real app would open again here."), 3000));
     }
+    // The demo's Claude Code is set up by pretending: it arrives, is checked and installs itself, and its
+    // sign-in finishes by itself after a moment. Either gives up when it is stopped meanwhile.
+    let settingUpWasStopped = false;
+    const afterAMoment = (milliseconds, happens) => setTimeout(happens, milliseconds);
+    const claudeCodeNowStands = (standing) => window.helpers.remember("demoClaudeCode", standing);
+
+    function pretendToInstallClaudeCode() {
+      settingUpWasStopped = false;
+      [10, 35, 60, 85, 100].forEach((hundredths, step) => afterAMoment(500 * (step + 1), () => emit("claude-code-progress", { arrived: hundredths, megabytes: 416 })));
+      afterAMoment(3000, () => emit("claude-code-progress", { checking: true }));
+      afterAMoment(3600, () => emit("claude-code-progress", { puttingInPlace: true }));
+      return new Promise((resolve, reject) => afterAMoment(4400, () => {
+        if (settingUpWasStopped) return reject("Stopped. Nothing was installed.");
+        claudeCodeNowStands("not-signed-in");
+        resolve();
+      }));
+    }
+
+    function pretendToSignInToClaudeCode() {
+      settingUpWasStopped = false;
+      return new Promise((resolve) => afterAMoment(2500, () => {
+        if (settingUpWasStopped) return resolve("stopped");
+        claudeCodeNowStands("ready");
+        resolve("signed-in");
+      }));
+    }
+
     const WHY_NOT_SENT_BY_CABLE = {
       noDevice: "No MPC Sample is linked. Start MP Forge Link from the boot menu on your MPC Sample and plug its USB-C cable into this computer. Or write the app to a card instead.",
       olderLink: "The MP Forge Link on your MPC Sample is an older one that cannot take apps. Put the new one on its card (Settings, Your MPC Sample), start it again, then send the app.",
@@ -554,7 +580,8 @@
         return { sent: true, report: DEMO_REPORT, drive: mpc.drive || "SD CARD", restarted: mpc.restart, restartProblem: null };
       },
       clipboard_words: () => navigator.clipboard.readText(),
-      // The stand-in's Claude Code is ready. Keeping another word under "demoClaudeCode" shows how the menu reads then.
+      // The stand-in's Claude Code is ready. Keeping "not-installed", "too-old" or "not-signed-in" under
+      // "demoClaudeCode" shows how the menu reads then, and lets setting it up be tried.
       // The stand-in is the newest version and can update itself. Keeping "newer" or "nothingForThisCopy" under
       // "demoUpdate", or "asAPackage" or "fromSource" under "demoUpdating", shows how the settings read then.
       this_copy: () => ({ version: "0.1.15", builtFrom: "the stand-in", updating: window.helpers.recall("demoUpdating") || "byItself" }),
@@ -562,6 +589,9 @@
       install_update: () => pretendToUpdate(),
       open_download_page: () => {},
       claude_code_standing: () => window.helpers.recall("demoClaudeCode") || "ready",
+      install_claude_code: () => pretendToInstallClaudeCode(),
+      sign_in_to_claude_code: () => pretendToSignInToClaudeCode(),
+      stop_setting_up_claude_code: () => { settingUpWasStopped = true; },
       ai_accounts: () => [...DEMO_SERVICES.map((service) => ({ ...service, hasKey: demoKeys.has(service.word) })), demoSignInAccount()],
       keep_key: ({ account, key }) => {
         if (/\s/.test(key)) throw "That does not look like a key. A key is one unbroken run of letters, digits and marks, with no spaces.";
