@@ -102,6 +102,7 @@ pub mod shown_words;
 pub mod simulation;
 pub mod small_zip;
 pub mod source_scan;
+pub mod sign_in_window;
 pub mod stop_signal;
 pub mod styling;
 pub mod test_sound;

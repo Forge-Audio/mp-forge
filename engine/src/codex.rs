@@ -10,6 +10,7 @@
 //! Each message starts Codex afresh and leaves nothing in the musician's Codex history. The plugin's files
 //! carry the work from one message to the next.
 
+use std::ffi::OsStr;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -20,9 +21,10 @@ use serde_json::{Value, json};
 use crate::agent::{AgentError, Event, ModelError, Worker};
 use crate::ai_settings::Effort;
 use crate::claude_code::{ToolServer, Watchdog};
-use crate::process::command_for;
+use crate::process::{command_for, file_of};
 use crate::mcp_server::SERVER_NAME;
 use crate::providers::OfferedModel;
+use crate::sign_in_window::{self, ItsOwnSignIn};
 use crate::stop_signal::StopSignal;
 
 const PROGRAM: &str = "codex";
@@ -33,7 +35,9 @@ const SWITCHED_OFF: [&str; 8] = ["shell_tool", "view_image", "multi_agent", "ima
 const RAN_A_COMMAND: &str = "command_execution";
 const CHANGED_A_FILE: &str = "file_change";
 const WORKBENCH_TOOL_CALL: &str = "mcp_tool_call";
-const HOW_TO_SET_UP: &str = "Install Codex, run `codex login` in a terminal and sign in with your ChatGPT account, then try again.";
+const SIGNS_IN: [&str; 1] = ["login"];
+const HOW_TO_SET_UP: &str = "Open the model menu, pick a model under ChatGPT (Codex sign-in) to sign in, then try again.";
+const HOW_TO_SIGN_IN_BY_HAND: &str = "You can sign in yourself: open a terminal, type  codex login  and press CHECK AGAIN when it is done.";
 const STOPPED_FOR_SAFETY: &str = "Codex used a tool of its own on this computer, which MP Forge does not allow, so it was stopped at once. \
                                   Run the safety check before trusting the plugin, or pick another model.";
 const ONLY_THE_WORKBENCH_TOOLS: &str = "\n\nYou are running inside MP Forge. Your shell and your file-patching tool are switched off here and \
@@ -55,6 +59,18 @@ pub fn sign_in() -> SignIn {
         Ok(_) => SignIn::NotSignedIn,
         Err(_) => SignIn::NotInstalled,
     }
+}
+
+fn is_signed_in() -> bool {
+    sign_in() == SignIn::SignedIn
+}
+
+/// Opens the window the musician signs in to Codex in, with their ChatGPT account. The sign-in is Codex's own:
+/// MP Forge only asks Codex whether it is signed in yet.
+pub fn open_sign_in() -> Result<sign_in_window::SignIn, String> {
+    let codex = file_of(OsStr::new(PROGRAM));
+    let its_own = ItsOwnSignIn { program: &codex, started_with: &SIGNS_IN, is_done: is_signed_in };
+    its_own.open().map_err(|problem| format!("Codex's sign-in could not be opened: {problem}. {HOW_TO_SIGN_IN_BY_HAND}"))
 }
 
 /// The models Codex offers, as Codex itself lists them.
@@ -370,7 +386,7 @@ mod tests {
         let failed = |message: &str| heard(&[json!({ "type": "turn.failed", "error": { "message": message } })]).0.closing_words();
 
         assert!(matches!(failed("the model is overloaded"), Err(ModelError::Unreachable(message)) if message.contains("overloaded")));
-        assert!(matches!(failed("Not logged in"), Err(ModelError::NoCredential(message)) if message.contains("codex login")));
+        assert!(matches!(failed("Not logged in"), Err(ModelError::NoCredential(message)) if message.contains("ChatGPT (Codex sign-in)")));
         assert!(matches!(heard(&[]).0.closing_words(), Err(ModelError::Unreachable(_))));
     }
 

@@ -921,8 +921,8 @@ const NO_SUCH_PART: &str = "That is not a part of a plugin that can be taken.";
 const LINES_SHOWN_AROUND_A_CHANGE: usize = 3;
 const CHATGPT_NOT_SIGNED_IN: &str = "Sign in with ChatGPT first: pick one of its models from the menu at the top.";
 
-const CODEX_NOT_SIGNED_IN: &str = "Codex is not signed in. Run `codex login` in a terminal and sign in with your ChatGPT account, then try again.";
-const CODEX_NOT_INSTALLED: &str = "Codex is not installed on this computer. Pick one of the ChatGPT models from the menu at the top to see how to set it up.";
+const CODEX_NOT_SIGNED_IN: &str = "Codex is not signed in. Pick its model again from the menu at the top and press SIGN IN, then try again.";
+const CODEX_NOT_INSTALLED: &str = "Codex is not on this computer. Pick a model under ChatGPT (your plan) from the menu at the top: it needs nothing installed.";
 const NO_SCOUT_THROUGH_CODEX: &str = "The dice cannot be rolled through the ChatGPT sign-in yet. Pick another model from the menu at the top and roll again.";
 const NO_GUIDE_THROUGH_CODEX: &str = "A guide's words cannot be written through the ChatGPT sign-in yet. Pick another model for the guide.";
 const NO_ARCHITECT_THROUGH_CODEX: &str = "The plugin architect cannot ask its questions through the ChatGPT sign-in yet. Pick another model for the questions, or untick the architect and build straight away.";

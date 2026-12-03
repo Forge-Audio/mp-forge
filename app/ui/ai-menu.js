@@ -289,8 +289,21 @@
   async function pickModel(service, model) {
     closeAndReturn();
     const needsAKey = service.word !== ANTHROPIC && !aiAccounts.canBeUsed(service);
-    if (needsAKey && !(await aiAccounts.addKey(service.word))) return;
+    if (needsAKey && !(await isConnectedNow(service))) return;
     keepModel(service, model);
+  }
+
+  // Has the musician connect a service they cannot use yet. Says whether that very service can be used now.
+  // When they connected another in its place, as the ChatGPT plan in place of Codex, the menu opens on that one.
+  async function isConnectedNow(service) {
+    const connected = await aiAccounts.addKey(service.word);
+    if (connected && connected !== service.word) openOn(connected);
+    return connected === service.word;
+  }
+
+  function openOn(word) {
+    openService = word;
+    opener.click();
   }
 
   // --- Each service's models --------------------------------------------------------------------
@@ -436,9 +449,7 @@
       return drawModels();
     }
     closeAndReturn();
-    if (!(await aiAccounts.addKey(service.word))) return;
-    openService = service.word;
-    opener.click();
+    if (await isConnectedNow(service)) openOn(service.word);
   }
 
   function serviceHeading(service) {
@@ -575,11 +586,19 @@
     draw(false);
   }
 
-  // Whether the picked model can be asked for work. One reached through a Claude Code that is not ready has
-  // the musician offered to set it up first.
+  // Whether the picked model can be asked for work. One reached through a Claude Code or a Codex that is not
+  // ready has the musician offered to set it up first.
   function isReadyToWork() {
     const isThroughClaudeCode = pickedModel.provider === ANTHROPIC && picked.ai !== DIRECT_CONNECTION;
-    return isThroughClaudeCode ? claudeCode.makeSureItIsReady() : Promise.resolve(true);
+    if (isThroughClaudeCode) return claudeCode.makeSureItIsReady();
+    return pickedModel.provider === CODEX ? codexIsReady() : Promise.resolve(true);
+  }
+
+  // Codex may have been signed in to outside MP Forge since it was last asked, so it is asked again first.
+  async function codexIsReady() {
+    if (!aiAccounts.called(CODEX).hasKey) await aiAccounts.refresh();
+    const codex = aiAccounts.called(CODEX);
+    return codex.hasKey || isConnectedNow(codex);
   }
 
   // Whether the picked model's own service looks things up for it. MP Forge's own lookups are tools, which

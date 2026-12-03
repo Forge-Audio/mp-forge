@@ -18,6 +18,8 @@ It is free and open source, under the GNU General Public License, version 3 or l
   listed in the Open MPC catalog. [Share a plugin](./sharing-plugins.md) has all three.
 - Leaving comments pinned to a spot or an area of a plugin's screen, which travel with the file. When a copy
   comes back changed, reviewing it against yours and taking the parts you want.
+- Signing in to Codex from inside MP Forge, with a button that opens Codex's own sign-in. This is new, and
+  has not yet been tried on a musician's computer.
 - Setting up Claude Code from inside MP Forge: it is installed from Anthropic with one button, and its own
   sign-in opens with another. This is new, and has not yet been tried from start to finish on a musician's
   computer.

@@ -38,7 +38,7 @@ Effort, Connection and Web lookups are the same for every plugin.
 | **Anthropic** (Claude), through the **Claude API** | Paste a key made at console.anthropic.com/settings/keys. |
 | **OpenAI** | Paste a key made at platform.openai.com/api-keys. |
 | **ChatGPT (your plan)** | Press **CONTINUE WITH CHATGPT** and sign in on OpenAI's own page in your browser. This needs a paid ChatGPT plan, Plus or Pro. |
-| **ChatGPT (Codex sign-in)** | Install Codex, OpenAI's own tool, run `codex login` in a terminal, then press **CHECK AGAIN**. |
+| **ChatGPT (Codex sign-in)** | For those who already have Codex, OpenAI's own tool. Press **SIGN IN** and Codex's own sign-in opens in a window. Without Codex, use **ChatGPT (your plan)** above: it needs nothing installed. |
 | **Google** | Paste a key made at aistudio.google.com/apikey. |
 | **xAI** | Paste a key made at console.x.ai. |
 | **Mistral** | Paste a key made at console.mistral.ai/api-keys. |

@@ -11,6 +11,7 @@
   const { ask, on } = window.backend;
   const { element } = window.helpers;
   const { asked, button } = window.sheets;
+  const { wordsForHowASignInEnded } = window.aiAccounts;
 
   const READY = "ready";
   const NOT_INSTALLED = "not-installed";
@@ -30,12 +31,9 @@
   const ASKING_ANTHROPIC = "Asking Anthropic for the newest version…";
   const CHECKING = "Checking that it is Anthropic's…";
   const INSTALLING_ITSELF = "Claude Code is installing itself…";
-  const HOW_A_SIGN_IN_ENDED = {
-    "window-closed": "The sign-in window closed before you were signed in. Press SIGN IN to try again.",
-    "took-too-long": "MP Forge stopped waiting for the sign-in. Press SIGN IN to try again.",
-  };
   const INSTALLING = "installing";
   const SIGNING_IN = "signing-in";
+  const STOPS = { [INSTALLING]: "stop_installing_claude_code", [SIGNING_IN]: "stop_own_sign_in" };
   const CLAUDE_PLAN = "claude";
   const CONSOLE_ACCOUNT = "console";
 
@@ -124,7 +122,7 @@
   // --- What the sheet does -----------------------------------------------------------------------
 
   function stop() {
-    ask("stop_setting_up_claude_code").catch(() => {});
+    ask(STOPS[underWay]).catch(() => {});
   }
 
   async function carryOut(what, doing) {
@@ -143,7 +141,7 @@
   }
 
   function signIn(account) {
-    return carryOut(SIGNING_IN, () => ask("sign_in_to_claude_code", { account }).then((ended) => HOW_A_SIGN_IN_ENDED[ended] || "", String));
+    return carryOut(SIGNING_IN, () => ask("sign_in_to_claude_code", { account }).then(wordsForHowASignInEnded, String));
   }
 
   async function checkAgain() {

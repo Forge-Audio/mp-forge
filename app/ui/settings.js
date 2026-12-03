@@ -172,7 +172,7 @@
   // A service that is signed in to through its own tool has no key here. Signing out is done in that tool.
   function signInRow(account) {
     const row = element("div", "account");
-    const check = button("item-button", account.hasKey ? "CHECK AGAIN" : "HOW TO SIGN IN");
+    const check = button("item-button", account.hasKey ? "CHECK AGAIN" : "SIGN IN");
     check.addEventListener("click", () => (account.hasKey ? aiAccounts.refresh() : aiAccounts.addKey(account.word)));
     row.append(element("span", "account-name", account.name), element("span", "soft", account.hasKey ? "Signed in" : "Not signed in"), check);
     return row;

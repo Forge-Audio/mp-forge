@@ -321,13 +321,9 @@
     chatgpt: [{ id: "demo-plan-large", name: "Demo Plan Large", seesPictures: true, contextWindow: 400000 }],
     codex: [{ id: "demo-chat-large", name: "Demo Chat Large", seesPictures: true, contextWindow: 272000 }],
   };
-  // The demo's ChatGPT sign-in is found signed in the second time it is checked, to show both ways the sheet reads.
-  const DEMO_SIGN_IN_CHECKS = ["not-installed", "not-signed-in", "signed-in"];
-  let demoSignInChecks = 0;
-
+  // The demo's Codex stands as "demoCodex" says: "not-signed-in" or "signed-in". Left out, it is not on the computer.
   function demoSignInAccount() {
-    const signIn = DEMO_SIGN_IN_CHECKS[Math.min(demoSignInChecks, DEMO_SIGN_IN_CHECKS.length - 1)];
-    demoSignInChecks += 1;
+    const signIn = window.helpers.recall("demoCodex") || "not-installed";
     return { word: "codex", name: "ChatGPT (Codex sign-in)", hasKey: signIn === "signed-in", signsIn: true, signIn, keysAreMadeAt: "", listsModelsWithoutAKey: false };
   }
 
@@ -372,11 +368,12 @@
       }));
     }
 
-    function pretendToSignInToClaudeCode() {
+    // Either program's own sign-in finishes by itself after a moment, and then stands as signed in.
+    function pretendToSignIn(nowSignedIn) {
       settingUpWasStopped = false;
       return new Promise((resolve) => afterAMoment(2500, () => {
         if (settingUpWasStopped) return resolve("stopped");
-        claudeCodeNowStands("ready");
+        nowSignedIn();
         resolve("signed-in");
       }));
     }
@@ -590,8 +587,11 @@
       open_download_page: () => {},
       claude_code_standing: () => window.helpers.recall("demoClaudeCode") || "ready",
       install_claude_code: () => pretendToInstallClaudeCode(),
-      sign_in_to_claude_code: () => pretendToSignInToClaudeCode(),
-      stop_setting_up_claude_code: () => { settingUpWasStopped = true; },
+      sign_in_to_claude_code: () => pretendToSignIn(() => claudeCodeNowStands("ready")),
+      // "demoCodex" as "not-signed-in" lets Codex's own sign-in be tried. Left out, Codex is not on the computer.
+      sign_in_to_codex: () => pretendToSignIn(() => window.helpers.remember("demoCodex", "signed-in")),
+      stop_installing_claude_code: () => { settingUpWasStopped = true; },
+      stop_own_sign_in: () => { settingUpWasStopped = true; },
       ai_accounts: () => [...DEMO_SERVICES.map((service) => ({ ...service, hasKey: demoKeys.has(service.word) })), demoSignInAccount()],
       keep_key: ({ account, key }) => {
         if (/\s/.test(key)) throw "That does not look like a key. A key is one unbroken run of letters, digits and marks, with no spaces.";

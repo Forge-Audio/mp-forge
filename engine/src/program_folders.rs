@@ -30,12 +30,14 @@ struct InstallersFolder {
     then: &'static [&'static str],
 }
 
-/// Claude Code's own installer, npm and WinGet each have a folder of their own on Windows. The last is where
-/// Windows keeps PowerShell, which Claude Code asks for when the computer has no Git for Windows.
-const INSTALLERS_FOLDERS: [InstallersFolder; 6] = [
+/// Claude Code's own installer, npm, WinGet and Codex's own installer each have a folder of their own on
+/// Windows. The last is where Windows keeps PowerShell, which Claude Code asks for when the computer has no Git
+/// for Windows.
+const INSTALLERS_FOLDERS: [InstallersFolder; 7] = [
     InstallersFolder { system: "windows", starts_at: "USERPROFILE", then: &[".local", "bin"] },
     InstallersFolder { system: "windows", starts_at: "APPDATA", then: &["npm"] },
     InstallersFolder { system: "windows", starts_at: "LOCALAPPDATA", then: &["Microsoft", "WinGet", "Links"] },
+    InstallersFolder { system: "windows", starts_at: "LOCALAPPDATA", then: &["Programs", "OpenAI", "Codex", "bin"] },
     InstallersFolder { system: "windows", starts_at: "SystemRoot", then: &["System32", "WindowsPowerShell", "v1.0"] },
     InstallersFolder { system: "macos", starts_at: "HOME", then: &[".local", "bin"] },
     InstallersFolder { system: "linux", starts_at: "HOME", then: &[".local", "bin"] },
@@ -106,13 +108,14 @@ mod tests {
     }
 
     #[test]
-    fn on_windows_the_folders_of_claude_codes_installer_of_npm_of_winget_and_of_powershell_are_looked_in() {
+    fn on_windows_the_folders_of_claude_codes_installer_of_npm_of_winget_of_codexs_installer_and_of_powershell_are_looked_in() {
         let folders = folders_installers_use("windows", &named_on_a_windows_computer);
 
         assert_eq!(folders, [
             down_from("home", &[".local", "bin"]),
             down_from("roaming", &["npm"]),
             down_from("local", &["Microsoft", "WinGet", "Links"]),
+            down_from("local", &["Programs", "OpenAI", "Codex", "bin"]),
             down_from("windows", &["System32", "WindowsPowerShell", "v1.0"]),
         ]);
     }

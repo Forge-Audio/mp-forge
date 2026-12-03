@@ -60,8 +60,17 @@ In Ollama's settings, give models a context length of 64000 or more.
 
 ### "Codex was not found on this computer yet." or "Codex is installed but not signed in yet."
 
-The **ChatGPT (Codex sign-in)** connection uses Codex, OpenAI's own tool. Install it, run `codex login` in
-a terminal, sign in in the browser window it opens, then press **CHECK AGAIN**.
+The **ChatGPT (Codex sign-in)** connection uses Codex, OpenAI's own tool. You do not need Codex to use your
+ChatGPT plan.
+
+- **Codex is not on your computer.** Press **CONTINUE WITH CHATGPT** on the sheet. That connects **ChatGPT
+  (your plan)**, which needs nothing installed. It needs a paid plan, Plus or Pro.
+- **Codex is there but not signed in.** Press **SIGN IN**. Codex's own sign-in opens in a window of its own
+  and in your browser. MP Forge never sees your password. The sheet closes by itself when you are done.
+- **You installed Codex and MP Forge still says it was not found.** Press **CHECK AGAIN**. MP Forge looks
+  where OpenAI's installer, npm and Homebrew put it.
+- **The sign-in window did not open.** Open a terminal, type `codex login`, sign in, then press **CHECK
+  AGAIN**.
 
 ### The AI says it has no searches left
 

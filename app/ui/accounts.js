@@ -14,13 +14,21 @@
 
   const ABOUT_KEYS = `It is kept in this computer's ${thisComputer.secretStore}. It is never written into a plugin's files, and the AI is never shown it.`;
   const ONLY_FOR_THE_DIRECT_CONNECTION = "Claude Code needs no key. This one is only for the Claude API connection.";
-  const HOW_TO_SIGN_IN = [
-    "This uses your ChatGPT plan through Codex, OpenAI's own tool, so there is no key to paste.",
-    "1. Install Codex. OpenAI's instructions are at developers.openai.com/codex.",
-    "2. Open a terminal, type  codex login  and sign in with your ChatGPT account in the browser window it opens.",
-    "3. Come back here and press CHECK AGAIN.",
-    "You sign in with OpenAI yourself. MP Forge never sees your password. It only asks Codex whether it is signed in.",
+  const CHATGPT_PLAN = "chatgpt";
+  const NONE = "";
+  const CHECK_AGAIN = "check-again";
+  const CODEX_IS_NOT_NEEDED = "Codex is not on this computer, and you do not need it. Your ChatGPT plan works without it.";
+  const THE_PLAN_IS_CONNECTED = "Codex is not on this computer, and you do not need it. Your ChatGPT plan is already connected.";
+  const WANTS_CODEX_ANYWAY = "Want Codex anyway? OpenAI's instructions are at developers.openai.com/codex. Install it, then press CHECK AGAIN.";
+  const ABOUT_ITS_OWN_SIGN_IN = [
+    "Codex's own sign-in opens in a window of its own and in your browser. Sign in there with your ChatGPT account.",
+    "MP Forge never sees your password. It only asks Codex whether it is signed in.",
   ];
+  const WAITING_FOR_ITS_OWN_WINDOW = "Finish signing in in the window that opened. This closes by itself when you are done.";
+  const HOW_A_SIGN_IN_ENDED = {
+    "window-closed": "The sign-in window closed before you were signed in. Press SIGN IN to try again.",
+    "took-too-long": "MP Forge stopped waiting for the sign-in. Press SIGN IN to try again.",
+  };
   const HOW_THE_BROWSER_SIGN_IN_GOES = [
     "MP Forge opens the service's own page in your browser. Sign in there and approve MP Forge, and the service hands it a key of your own.",
     `You never type your password into MP Forge. The key is kept in this computer's ${thisComputer.secretStore}, and what you use is billed to your own account with the service.`,
@@ -85,15 +93,52 @@
     return `${whereToMakeOne} ${ABOUT_KEYS}${itsOwnNote}`;
   }
 
-  // Shows how to sign in to a service that is reached through its own tool, and checks again when asked to.
-  // Says whether the musician is signed in by the end.
-  async function signIn(word, problem) {
-    const holds = [...HOW_TO_SIGN_IN.map((words) => element("div", "", words)), ...(problem ? [element("div", "sheet-problem", problem)] : [])];
-    const checkAgain = await asked(sheet, { title: `SIGN IN TO ${called(word).name.toUpperCase()}`, confirmWords: "CHECK AGAIN", cancelWords: "CLOSE", wide: true, holds }, () => true);
-    if (!checkAgain) return false;
+  function wordsForHowASignInEnded(ended) {
+    return HOW_A_SIGN_IN_ENDED[ended] || "";
+  }
+
+  // Asks on a sheet that also offers CHECK AGAIN. Answers true, CHECK_AGAIN or nothing.
+  function askedWithCheckAgain({ lines, aside, problem, ...details }) {
+    const said = lines.map((words) => element("div", "", words));
+    const holds = [...said, ...(aside ? [element("div", "soft small", aside)] : []), ...(problem ? [element("div", "sheet-problem", problem)] : [])];
+    const checkAgain = { words: "CHECK AGAIN", answerOf: () => CHECK_AGAIN };
+    return asked(sheet, { ...details, cancelWords: "CLOSE", wide: true, holds, alsoOffers: [checkAgain] }, () => true);
+  }
+
+  // Looks again at a service that is reached through its own tool. One still not signed in to is offered again,
+  // with what is in the way.
+  async function checkedAgain(word) {
     modelLists.delete(word);
     await refresh();
-    return called(word).hasKey || signIn(word, WHY_NOT_SIGNED_IN[called(word).signIn]);
+    return called(word).hasKey ? word : signIn(word, WHY_NOT_SIGNED_IN[called(word).signIn]);
+  }
+
+  // Connects the ChatGPT plan through Codex, OpenAI's own tool. Without Codex on this computer the plan is
+  // offered straight, which needs nothing installed. Says which account can be used by the end, or none.
+  function signIn(word, problem) {
+    return called(word).signIn === "not-installed" ? offerThePlanInItsPlace(word, problem) : signInInItsOwnWindow(word, problem);
+  }
+
+  async function offerThePlanInItsPlace(word, problem) {
+    const plan = called(CHATGPT_PLAN);
+    const offer = plan.hasKey ? { confirmWords: "SHOW ITS MODELS", lines: [THE_PLAN_IS_CONNECTED] } : { confirmWords: plan.signInButton, lines: [CODEX_IS_NOT_NEEDED, ...plan.aboutSigningIn] };
+    const way = await askedWithCheckAgain({ title: "CHATGPT WITHOUT CODEX", ...offer, aside: WANTS_CODEX_ANYWAY, problem });
+    if (way === CHECK_AGAIN) return checkedAgain(word);
+    const isConnected = Boolean(way) && (plan.hasKey || (await finishedInTheBrowser(plan)));
+    return isConnected ? CHATGPT_PLAN : NONE;
+  }
+
+  // Opens the tool's own sign-in in a window of its own, and waits there for the musician to finish.
+  async function signInInItsOwnWindow(word, problem) {
+    const account = called(word);
+    const way = await askedWithCheckAgain({ title: `SIGN IN TO ${account.name.toUpperCase()}`, confirmWords: "SIGN IN", lines: ABOUT_ITS_OWN_SIGN_IN, problem });
+    if (way === CHECK_AGAIN) return checkedAgain(word);
+    const outcome = way && (await signedInInItsOwnWindow(account));
+    if (!outcome) return NONE;
+    if (!outcome.signedIn) return signIn(word, outcome.problem);
+    modelLists.delete(word);
+    await refresh();
+    return word;
   }
 
   // Offers to sign in on the service's own page, or to paste a key after all. Answers "browser", "paste" or nothing.
@@ -108,30 +153,45 @@
     return asked(sheet, details, () => (wantsToPaste ? "paste" : "browser"));
   }
 
-  // Waits on a sheet while the musician signs in in their browser. The sheet closes itself when the app has the
-  // key, or says why it has none. Answers with nothing when they stopped waiting.
-  async function signedInInTheBrowser(account) {
+  // Waits on a sheet while the musician signs in somewhere else. The sheet closes itself when the sign-in ends,
+  // however it ended. Answers with nothing when they stopped waiting.
+  async function waitedOnASheet(account, { signingIn, words, stop }) {
     let closeSheet;
-    const signingIn = ask("sign_in_with_browser", { account: account.word }).then(() => ({ signedIn: true }), (refusal) => ({ problem: String(refusal) }));
-    const details = { title: `WAITING FOR ${account.name.toUpperCase()}`, cancelWords: "STOP WAITING", confirmWords: "", holds: [element("div", "", WAITING_FOR_THE_BROWSER)], onMade: (confirm) => { confirm.hidden = true; closeSheet = () => confirm.click(); } };
+    const details = { title: `WAITING FOR ${account.name.toUpperCase()}`, cancelWords: "STOP WAITING", confirmWords: "", holds: [element("div", "", words)], onMade: (confirm) => { confirm.hidden = true; closeSheet = () => confirm.click(); } };
     let isWaiting = true;
     signingIn.then(() => { if (isWaiting) closeSheet(); });
     const finished = (await asked(sheet, details, () => true)) === true;
     isWaiting = false;
     if (finished) return signingIn;
-    ask("stop_signing_in").catch(() => {});
+    stop().catch(() => {});
     return null;
+  }
+
+  // The sign-in on the service's own page, which hands the app a key, or says why it has none.
+  function signedInInTheBrowser(account) {
+    const signingIn = ask("sign_in_with_browser", { account: account.word }).then(() => ({ signedIn: true }), (refusal) => ({ problem: String(refusal) }));
+    return waitedOnASheet(account, { signingIn, words: WAITING_FOR_THE_BROWSER, stop: () => ask("stop_signing_in") });
+  }
+
+  // Codex's own sign-in, in its own window. The app is only told how it ended.
+  function signedInInItsOwnWindow(account) {
+    const signingIn = ask("sign_in_to_codex").then((ended) => ({ signedIn: ended === "signed-in", problem: wordsForHowASignInEnded(ended) }), (refusal) => ({ problem: String(refusal) }));
+    return waitedOnASheet(account, { signingIn, words: WAITING_FOR_ITS_OWN_WINDOW, stop: () => ask("stop_own_sign_in") });
   }
 
   // Signs in on the service's own page and keeps the key it hands over. Says whether a key was kept.
   async function signInWithBrowser(word, problem) {
-    const account = called(word);
-    const way = await wayToSignIn(account, problem);
+    const way = await wayToSignIn(called(word), problem);
     if (way === "paste") return pasteKey(word);
-    const outcome = way && (await signedInInTheBrowser(account));
+    return Boolean(way) && finishedInTheBrowser(called(word));
+  }
+
+  // Waits for the sign-in in the browser. One that failed is offered again, with the reason shown.
+  async function finishedInTheBrowser(account) {
+    const outcome = await signedInInTheBrowser(account);
     if (!outcome) return false;
-    if (outcome.problem) return signInWithBrowser(word, outcome.problem);
-    modelLists.delete(word);
+    if (outcome.problem) return signInWithBrowser(account.word, outcome.problem);
+    modelLists.delete(account.word);
     await refresh();
     if (account.usesChatGptPlan) await sayThePlanIsInUseOnce();
     return true;
@@ -151,11 +211,13 @@
   }
 
   // Connects a service in the way it is connected: its own tool's sign-in, its own web page, or a pasted key.
-  // Says whether the musician can use it by the end.
-  function addKey(word) {
+  // Says which account the musician can use by the end: the one asked for, another connected in its place, or
+  // none.
+  async function addKey(word) {
     const account = called(word);
-    if (account.signsIn) return signIn(word, WHY_NOT_SIGNED_IN[account.signIn]);
-    return account.signsInWithBrowser ? signInWithBrowser(word) : pasteKey(word);
+    if (account.signsIn) return signIn(word);
+    const isConnected = await (account.signsInWithBrowser ? signInWithBrowser(word) : pasteKey(word));
+    return isConnected ? word : NONE;
   }
 
   // Asks for the key and keeps it. A key the app would not keep is asked for again, with the reason shown.
@@ -188,5 +250,5 @@
     return refresh();
   }
 
-  window.aiAccounts = { start, all, called, onChange, refresh, modelsOf, forgetModelsOf, canListModels, canBeUsed, addKey, removeKey };
+  window.aiAccounts = { start, all, called, onChange, refresh, modelsOf, forgetModelsOf, canListModels, canBeUsed, addKey, removeKey, wordsForHowASignInEnded };
 })();
