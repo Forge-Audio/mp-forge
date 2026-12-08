@@ -581,8 +581,8 @@
       // "demoClaudeCode" shows how the menu reads then, and lets setting it up be tried.
       // The stand-in is the newest version and can update itself. Keeping "newer" or "nothingForThisCopy" under
       // "demoUpdate", or "asAPackage" or "fromSource" under "demoUpdating", shows how the settings read then.
-      this_copy: () => ({ version: "0.1.15", builtFrom: "the stand-in", updating: window.helpers.recall("demoUpdating") || "byItself" }),
-      newest_version: () => ({ standing: window.helpers.recall("demoUpdate") || "newest", version: "0.1.16" }),
+      this_copy: () => ({ version: "0.1.16", builtFrom: "the stand-in", updating: window.helpers.recall("demoUpdating") || "byItself" }),
+      newest_version: () => ({ standing: window.helpers.recall("demoUpdate") || "newest", version: "0.1.17" }),
       install_update: () => pretendToUpdate(),
       open_download_page: () => {},
       claude_code_standing: () => window.helpers.recall("demoClaudeCode") || "ready",
