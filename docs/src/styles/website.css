@@ -355,7 +355,8 @@ main > section {
 	gap: clamp(4rem, 10vw, 7rem);
 }
 
-.step {
+.step,
+.news {
 	display: grid;
 	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 	align-items: center;
@@ -371,7 +372,8 @@ main > section {
 	order: 2;
 }
 
-.step-words {
+.step-words,
+.news-words {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
@@ -585,6 +587,7 @@ main > section {
 @media (max-width: 56rem) {
 	.first-screen,
 	.step,
+	.news,
 	.step:nth-child(even) {
 		grid-template-columns: minmax(0, 1fr);
 	}

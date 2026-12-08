@@ -9,8 +9,9 @@ One Astro project holds two things, published together:
 
 Both draw with the app's colours, which are written down once, in `src/styles/app-colours.css`.
 
-The home page's first screen shows the launch video. The name YouTube gives the video is written in
-`src/launch-video.js`. With no name there, a picture of the app stands in its place.
+The home page shows two videos: the launch video on its first screen, and what is new since launch further
+down. The name YouTube gives each one is written in `src/videos.js`. With no name there for the launch video,
+a picture of the app stands in its place; with none for the other, its part of the page is left out.
 
 ```sh
 npm install        # once

@@ -13,7 +13,7 @@
 
 [![GET STARTED][get-started-button]][get-started]
 
-[**Get started**][get-started] · [Website][website] · [Download][download] · [Watch the trailer][trailer] · [What you need][what-you-need] · [The safety checks][safety-checks] · [Where it stands][status]
+[**Get started**][get-started] · [Website][website] · [Download][download] · [Watch the trailer][trailer] · [See what is new][whats-new] · [What you need][what-you-need] · [The safety checks][safety-checks] · [Where it stands][status]
 
 <img src="docs/public/images/top-bar.svg" alt="MP Forge: free and open source, plugins for Akai MPC. Status: safe to send." width="816">
 
@@ -175,6 +175,7 @@ Akai Professional or inMusic Brands. MPC and Akai are trademarks of their owners
 [website]: https://forge-audio.github.io/mp-forge/
 [download]: https://forge-audio.github.io/mp-forge/download/
 [trailer]: https://youtu.be/mRqsBG5l61k
+[whats-new]: https://youtu.be/hgiDxU81zDs
 [discord]: https://discord.gg/EWkFTAEgJr
 [donations]: https://ko-fi.com/forgeaudio
 [get-started-button]: docs/public/images/get-started.svg

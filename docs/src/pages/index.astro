@@ -4,14 +4,15 @@
 import { Image } from 'astro:assets';
 
 import Blacksmith from '../components/Blacksmith.astro';
-import LaunchVideo from '../components/LaunchVideo.astro';
+import VideoFromYouTube from '../components/VideoFromYouTube.astro';
 import Website from '../layouts/Website.astro';
-import { LAUNCH_VIDEO } from '../launch-video.js';
+import { LAUNCH_VIDEO, UPDATES_VIDEO } from '../videos.js';
 import { places } from '../website-places.js';
 
 import logo from '../assets/logo.png';
 import wholeApp from '../assets/screenshots/the-mpc-screen.png';
 import pluginFromTheTrailer from '../assets/bille-tumbler-in-mp-forge.png';
+import titleOfWhatIsNew from '../assets/whats-new-title-card.png';
 import describing from '../assets/screenshots/describe-a-plugin.png';
 import playing from '../assets/screenshots/play-an-instrument.png';
 import editing from '../assets/screenshots/edit-the-look.png';
@@ -26,6 +27,8 @@ const WHOLE_APP_SHOWS =
 
 const PLUGIN_FROM_THE_TRAILER_SHOWS =
 	'MP Forge with Bille Tumbler open, the plugin made in the trailer. On the left is the conversation that made it. On the right is its MPC screen: a pyramid tumbling across a table, above violet knobs named Throw, Tumble, Rock and Weight.';
+
+const TITLE_OF_WHAT_IS_NEW_SHOWS = 'The opening of the video: the MP Forge logo above the words “What’s new since launch.”';
 
 // What a visitor should know before downloading. Every post about MP Forge says the same things.
 const facts = [
@@ -112,7 +115,13 @@ const needs = [
 
 		{
 			LAUNCH_VIDEO ? (
-				<LaunchVideo video={LAUNCH_VIDEO} poster={pluginFromTheTrailer} posterShows={PLUGIN_FROM_THE_TRAILER_SHOWS} />
+				<VideoFromYouTube
+					video={LAUNCH_VIDEO}
+					called="The MP Forge launch video"
+					poster={pluginFromTheTrailer}
+					posterShows={PLUGIN_FROM_THE_TRAILER_SHOWS}
+					loading="eager"
+				/>
 			) : (
 				<Image class="picture" src={wholeApp} alt={WHOLE_APP_SHOWS} widths={WIDTHS_OFFERED} sizes={WIDTH_ON_THE_FIRST_SCREEN} loading="eager" />
 			)
@@ -148,6 +157,30 @@ const needs = [
 			))
 		}
 	</section>
+
+	{
+		UPDATES_VIDEO && (
+			<section class="news">
+				<div class="news-words">
+					<p class="label">New</p>
+					<h2>What is new since launch</h2>
+					<p>
+						Build up to five plugins at once, hand one to another musician as a single file, and, as an
+						experiment, make apps for the MPC Sample. The video shows it all in under two minutes.
+					</p>
+					<p>
+						<a href={places.releases}>What the newest version brought</a>
+					</p>
+				</div>
+				<VideoFromYouTube
+					video={UPDATES_VIDEO}
+					called="What is new in MP Forge"
+					poster={titleOfWhatIsNew}
+					posterShows={TITLE_OF_WHAT_IS_NEW_SHOWS}
+				/>
+			</section>
+		)
+	}
 
 	<section class="needs">
 		<h2>What you need</h2>
