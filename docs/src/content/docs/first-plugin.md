@@ -11,6 +11,7 @@ description: Describing a plugin, hearing it, changing it, going back a version 
 - A plugin's screen is a touch screen of pages. Each page holds up to sixteen controls: knobs, faders and
   switches, with pictures and artwork behind them. The MPC's sixteen hardware knobs turn the controls of
   the page that is showing.
+- Its pictures can move by themselves, up to 30 times a second, which is the most an MPC's screen shows.
 - It can play sound files you add, and it comes with a handful of presets. The first is always called
   Default: it is how the plugin sounds when it loads, and choosing it brings the plugin back to that.
 
@@ -63,6 +64,11 @@ was waiting stays put until you send it. Requests that are waiting are not kept 
 
 The AI works on up to five plugins at once. While one is being built you can start another, or open one
 you made earlier and ask for a change. Each tab shows a mark while its plugin is being worked on.
+
+A blacksmith is at work on screen for as long as the plugin cannot be played yet.
+
+A very long job stops by itself after 250 rounds of work, so that a model going in circles cannot run up
+your bill. What it has done so far is kept: say "continue" to let it carry on.
 
 ## See it and hear it
 

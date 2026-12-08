@@ -26,6 +26,8 @@ What an app can do:
 - It makes its sound in code, and can play sound files you add with **+** or pick from the SD card.
 - It can listen. On the device it hears the jacks at the back and the built-in microphone. In MP Forge your
   computer's own sound input stands in for them.
+- The level lights beside the screen show how loud it is by themselves. An app can show levels of its own
+  on them instead.
 - It cannot be played with a game controller. The MPC Sample's one USB socket gives no power, so a
   controller plugged into it never switches on.
 

@@ -132,6 +132,16 @@ When it says your Claude Code is older than MP Forge needs, open the model menu,
 and then **UPDATE**. MP Forge starts Claude Code with its own tools switched off, and an older Claude Code
 does not know how to be started that way. It has to be version 2.1.259 or newer.
 
+### "The AI had not finished after 250 rounds of work"
+
+MP Forge stops a job there so that a model going in circles cannot run up your bill. What it has done so
+far is kept. Say "continue" to let it carry on.
+
+### "The AI service said no because it is being asked too often"
+
+The service is over its limit for the moment. MP Forge has already waited and tried again before saying
+so. Send your message again in a few minutes, or pick another model.
+
 ### "The AI is already building five plugins."
 
 The AI works on up to five plugins at once. Build this one once one of them has finished, or open one of
@@ -210,5 +220,10 @@ The conversation does not slide aside and the blacksmith stands still. MP Forge'
 set to **AS MY COMPUTER SAYS**, and your computer is set to show less motion: on Windows, **Animation
 effects** is off under Settings, Accessibility, Visual effects. Set **Animations** back to **ALWAYS**, which
 is what MP Forge starts with.
+
+### The pixel letters are hard to read
+
+Open **Settings** and set **Font** to **PLAIN**. MP Forge then uses your computer's own font. A plugin's
+screen is not changed by this.
 
 [Where MP Forge stands](./status.md) says what works and where it has been tested.

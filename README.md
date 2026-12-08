@@ -76,16 +76,21 @@ tools to install.
 - **See it and hear it first.** The plugin's screen is shown as it will look on the MPC. The real plugin plays
   through your speakers, with a piano for an instrument and a beat or a sound of your own for an effect.
 - **Change it by asking.** A version is kept before every change, and you can go back to any of them.
+- **Several at once.** The AI works on up to five plugins at a time, each with a model of its own, and you
+  can type what comes next while it works.
 - **Edit the look by hand.** Move, resize and restyle the controls, and add your own artwork.
 - **Starting points.** I'M FEELING LUCKY builds a surprise. REMIX A PLUGIN starts from a plugin in the Open
   MPC catalog. The plugin architect asks you a few questions first.
 - **Share what you make.** Export a plugin's project as one file and hand it to another musician, who brings
-  it into their own MP Forge and carries on from there. Pin comments to a spot on its screen for them to read,
+  it into their own MP Forge and carries on from there. MP Forge makes a one-page guide to go with it, and
+  gets it ready to be listed in the Open MPC catalog. Pin comments to a spot on its screen for them to read,
   and when a copy comes back changed, take the parts you want.
 - **For the MPC Sample too.** Experimental: apps that take over the whole device, and effects played with its
   three knobs as Knob FX. [Make things for the MPC Sample][mpc-sample] has both.
 - **Sent the careful way.** A plugin goes onto a USB drive or SD card in the MPC, never onto its built-in
   storage, so pulling the drive out always takes the plugin away again.
+- **Keeps itself up to date.** MP Forge tells you when a newer version is out, and installs it when you say
+  so.
 
 <p align="center"><img src="docs/public/images/step-row.svg" alt="" width="250"></p>
 
